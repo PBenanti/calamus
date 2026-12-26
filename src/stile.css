@@ -54,6 +54,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--segno); out
 .cm-scroller { font-family: var(--serif) !important; line-height: var(--interlinea) !important; overflow: visible !important; }
 .cm-content { padding: 0 !important; caret-color: var(--segno); }
 .cm-line { padding: 0 0 0 2.2em !important; text-indent: -2.2em; }
+#pagina { padding-left: .5rem; } #titolo, .modi, #parole { margin-left: 1.1rem; }
 .cm-placeholder { color: #bdb8ae; font-style: italic; text-indent: 0; }
 
 /* Modo Parole */
@@ -95,3 +96,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--segno); out
 #avviso button { color: var(--carta); min-height: 0; padding: 0 .3rem; }
 [hidden] { display: none !important; }
 @media (min-width: 60rem) { #scena { padding-top: 1rem; padding-bottom: 1rem; } #pagina, .foglio-volante { padding: 2rem 2.2rem .6rem 3rem; } }
+
+/* Metrica: misura a margine e foglio di scansione */
+.cm-gutters { background: none !important; border: 0 !important; color: var(--tenue); }
+.cm-misura { width: 2rem; font-size: .78rem; font-variant-numeric: lining-nums; text-align: right; padding-right: .35rem; cursor: pointer; font-family: var(--serif); }
+.cm-misura .cm-gutterElement { display: flex; align-items: flex-start; justify-content: flex-end; }
+.scansione { display: flex; flex-wrap: wrap; gap: .3rem; margin: .2rem 0 .5rem; }
+.scansione span { display: inline-flex; flex-direction: column; align-items: center; border: 1px solid var(--riga); border-radius: .4rem; padding: .15rem .45rem; background: #fff; }
+.scansione b { font-weight: 400; font-size: 1.1rem; }
+.scansione small { color: var(--tenue); font-size: .7rem; }
+.scansione .tonica { border-color: var(--segno); }
+.scansione .tonica b { color: var(--segno); font-weight: 600; }
+.accenti { display: flex; flex-wrap: wrap; gap: .5rem; }
+.accenti span { display: inline-flex; border: 1px solid #cfd5dd; border-radius: .5rem; overflow: hidden; background: #fff; }
+.accenti button { min-height: 40px; padding: .2rem .55rem; border-radius: 0; }
+.accenti button + button { border-left: 1px solid var(--riga); }
+.accenti .tonica { background: var(--segno); color: #fff; }

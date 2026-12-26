@@ -1,6 +1,7 @@
 import './stile.css';
-import { EditorView, keymap, placeholder } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
+import { EditorView, keymap, placeholder, gutter, GutterMarker } from '@codemirror/view';
+import { EditorState, Annotation } from '@codemirror/state';
+import { scandisci, analizza, type Lessico } from './metrica';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { tutti, salva, nuovoId, soloMemoria, SCHEMA, type Poesia, type Frammento } from './db';
 import { config } from './firebase-config';
@@ -29,13 +30,50 @@ let silenzio = false;              // true mentre si carica una pagina nell'edit
 
 const corrente = () => poesie[qui];
 
+// ---------- metrica ----------
+let eccezioni: Record<string, string> = {};        // lessico distribuito con l'app: solo le parole che sfuggono alle regole
+let personale: Record<string, number> = {};        // accenti corretti dall'autore (parola → posizione dalla fine)
+const lessico: Lessico = w => {
+  const v = eccezioni[w], d = personale[w];
+  if (!v && !d) return undefined;
+  const [r, a] = (v ?? '').split(',');
+  return { ruoli: r || undefined, daFine: d ?? (a ? +a : undefined) };
+};
+const ID_LESSICO = 'lessico-personale';
+function leggiPersonale() { personale = (arch.frammenti.find(f => f.id === ID_LESSICO)?.voci as Record<string, number>) ?? {}; }
+async function fissaAccento(parola: string, daFine: number) {
+  let f = arch.frammenti.find(x => x.id === ID_LESSICO);
+  if (!f) { f = { id: ID_LESSICO, testo: '', creato: Date.now(), rev: nuovoId(), via: true, voci: {} }; arch.frammenti.push(f); }
+  (f.voci as Record<string, number>)[parola.toLocaleLowerCase('it')] = daFine; f.rev = nuovoId();
+  await salva('frammenti', f); sinc?.manda('frammenti', f); leggiPersonale(); rinfrescaMargine();
+}
+const Aggiorna = Annotation.define<boolean>();
+function rinfrescaMargine() { editor.dispatch({ annotations: Aggiorna.of(true) }); }
+const misuraDi = (verso: string) => scandisci(verso, lessico, corrente()?.metrica?.[verso.trim()]);
+class Misura extends GutterMarker {
+  constructor(readonly t: string) { super(); }
+  eq(o: Misura) { return o.t === this.t; }
+  toDOM() { const e = document.createElement('span'); e.textContent = this.t; return e; }
+}
+const margine = gutter({
+  class: 'cm-misura',
+  lineMarker(view, riga) {
+    const testo = view.state.doc.lineAt(riga.from).text;
+    if (!testo.trim()) return null;
+    const s = misuraDi(testo);
+    return s.misura ? new Misura(s.misura + (s.incerta ? '?' : '')) : null;
+  },
+  lineMarkerChange: u => u.docChanged || u.transactions.some(t => t.annotation(Aggiorna)),
+  domEventHandlers: { mousedown(view, riga) { apriScansione(view.state.doc.lineAt(riga.from).number - 1); return true; } },
+});
+
 // ---------- editor ----------
 const editor = new EditorView({
   parent: $('editor'),
   state: EditorState.create({
     doc: '',
     extensions: [
-      history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
+      margine, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
       placeholder('Scrivi qui il primo verso…'),
       EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Testo della poesia' }),
       EditorView.updateListener.of(u => {
@@ -199,6 +237,31 @@ function apriSospesa(parola: string) {
   $('chiudi').onclick = chiudiFoglio;
 }
 
+const ORD = ['', '1ª', '2ª', '3ª', '4ª', '5ª', '6ª', '7ª', '8ª', '9ª', '10ª', '11ª', '12ª', '13ª', '14ª', '15ª', '16ª'];
+function apriScansione(riga: number) {
+  const p = corrente(); const verso = p.testo.split('\n')[riga] ?? ''; const chiave = verso.trim();
+  if (!chiave) return;
+  const s = misuraDi(verso);
+  const parole = [...new Map([...verso.matchAll(/[\p{L}\p{M}]+/gu)].map(m => [m[0].toLocaleLowerCase('it'), analizza(m[0], lessico)])).values()].filter(a => a.sill.length > 1);
+  apriFoglio(`<h2>${s.misura} sillabe · ${esc(s.nome)} ${s.uscita}</h2>
+    <div class="scansione">${s.sillabe.map((x, i) => `<span class="${x.tonica ? 'tonica' : ''}"><b>${esc(x.testo)}</b><small>${i + 1}</small></span>`).join('')}</div>
+    <p class="nota">Accenti sulla ${s.ictus.map(i => ORD[i] ?? i + 'ª').join(', ')} sillaba.${s.incerta ? ' L’accento dell’ultima parola è presunto: se è sbagliato, correggilo qui sotto.' : ''}</p>
+    ${s.giunture.length ? `<h3>Incontri di vocali</h3><ul class="elenco">${s.giunture.map(g =>
+      `<li><button data-g="${g.n}"><span>${esc(g.tra)}</span><small>${g.sinalefe ? 'sinalefe: una sillaba' : 'dialefe: due sillabe'} · tocca per cambiare</small></button></li>`).join('')}</ul>` : ''}
+    ${parole.length ? `<h3>Accento delle parole</h3><p class="nota">Tocca la sillaba su cui cade l’accento: la correzione vale per tutto il quaderno.</p>
+      <div class="accenti">${parole.map(a => `<span>${a.sill.map((t, i) => `<button class="${i === a.tonica ? 'tonica' : ''}" data-p="${esc(a.testo)}" data-d="${a.sill.length - i}">${esc(t)}</button>`).join('')}</span>`).join('')}</div>` : ''}
+    <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('foglio').querySelectorAll<HTMLElement>('[data-g]').forEach(b => b.onclick = async () => {
+    const n = +b.dataset.g!; p.metrica ??= {}; const d = new Set(p.metrica[chiave] ?? []);
+    const g = s.giunture[n]; if (g.sinalefe) d.add(n); else d.delete(n);
+    // una fusione rifiutata dalle regole (dialefe predefinita) non si può forzare da qui
+    if (d.size) p.metrica[chiave] = [...d]; else delete p.metrica[chiave];
+    await salvaOra(); rinfrescaMargine(); apriScansione(riga);
+  });
+  $('foglio').querySelectorAll<HTMLElement>('[data-p]').forEach(b => b.onclick = async () => { await fissaAccento(b.dataset.p!, +b.dataset.d!); apriScansione(riga); });
+  $('chiudi').onclick = chiudiFoglio;
+}
+
 function apriIndice() {
   const voce = (p: Poesia, i: number) => {
     const primo = p.testo.split('\n').find(r => r.trim()) ?? '';
@@ -281,7 +344,7 @@ function apriEsporta() {
   $('e-una').onclick = () => consegna(nomeFile(p.titolo || p.testo.split('\n')[0]) + '.txt', testoPoesia(p));
   $('e-copia').onclick = async () => { await navigator.clipboard.writeText(testoPoesia(p)); $('e-copia').querySelector('span')!.textContent = 'Copiata'; };
   $('e-tutte').onclick = () => consegna(`Calamus ${oggi}.txt`, poesie.map(testoPoesia).join('\n\n* * *\n\n'));
-  $('e-json').onclick = () => consegna(`Calamus ${oggi}.json`, JSON.stringify({ schema: SCHEMA, esportato: Date.now(), poesie, frammenti }, (k, v) => k === 'sincronizzata' ? undefined : v, 1), 'application/json')
+  $('e-json').onclick = () => consegna(`Calamus ${oggi}.json`, JSON.stringify({ schema: SCHEMA, esportato: Date.now(), poesie, frammenti: [...frammenti, ...arch.frammenti.filter(f => f.id === ID_LESSICO)] }, (k, v) => k === 'sincronizzata' ? undefined : v, 1), 'application/json')
     .then(() => { try { localStorage.setItem('ultima-copia', String(Date.now())); } catch {} });
   $('e-imp').onclick = () => $('i-imp').click();
   $<HTMLInputElement>('i-imp').onchange = async e => {
@@ -346,6 +409,8 @@ $('pagina').addEventListener('touchend', e => {
     { location.replace(location.href.replace('.web.app', '.firebaseapp.com')); return; }
   arch.poesie = await tutti<Poesia>('poesie'); arch.frammenti = await tutti<Frammento>('frammenti');
   for (const x of [...arch.poesie, ...arch.frammenti]) x.rev ??= nuovoId();
+  leggiPersonale();
+  fetch('lessico.json').then(r => r.json()).then(d => { eccezioni = d; rinfrescaMargine(); }).catch(() => {});
   vista();
   if (!poesie.length) { const p = nuovaPoesia(); arch.poesie.push(p); await salva('poesie', p); vista(); }
   qui = poesie.length - 1; mostra();
@@ -357,6 +422,7 @@ $('pagina').addEventListener('touchend', e => {
       cambiato: (s, ids) => {
         const aperta = corrente()?.id; const prima = corrente()?.testo;
         vista();
+        if (s === 'frammenti') { leggiPersonale(); rinfrescaMargine(); }
         if (!poesie.length) return;
         const scrivendo = $('stato').textContent === 'scrivo…';
         if (s === 'poesie' && !scrivendo && (ids.includes(aperta!) || corrente().id !== aperta || corrente().testo !== prima)) mostra();

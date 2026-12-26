@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "anteprima": "vite build --mode anteprima",
-    "verifica": "tsc && node --experimental-strip-types --no-warnings prove/riconcilia.test.ts"
+    "verifica": "tsc && node --experimental-strip-types --no-warnings prove/riconcilia.test.ts && node --experimental-strip-types --no-warnings prove/metrica.test.ts",
+    "lessico": "node --experimental-strip-types --no-warnings scripts/costruisci-lessico.ts"
   },
   "keywords": [],
   "author": "",

@@ -7,6 +7,7 @@ export interface Poesia {
   creata: number; modificata: number; schede: Scheda[];
   rev: string;          // cambia a ogni salvataggio: serve alla sincronia per riconoscere i conflitti
   stesure?: { quando: number; testo: string }[]; // predisposto per la cronologia (tappa 4)
+  metrica?: Record<string, number[]>; // per verso: incontri vocalici che l'autore non vuole fusi (dialefi)
   sincronizzata?: string; // ultima rev condivisa con Firestore (solo locale)
   via?: boolean;          // eliminata: resta come segnaposto perché l'eliminazione si propaghi
 }
