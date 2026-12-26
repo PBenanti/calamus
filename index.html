@@ -59,5 +59,12 @@
   <div id="avviso" hidden></div>
 </div>
 <script type="module" src="/src/main.ts"></script>
+<script>
+// Se l'app non parte (pagina vecchia rimasta in copia, file non più presenti), butta la copia e ricarica una volta sola.
+setTimeout(function(){ if (document.documentElement.dataset.avviata) return; try { if (sessionStorage.getItem('calamus-riparata')) return; sessionStorage.setItem('calamus-riparata','1'); } catch(e) { return; }
+  var poi = function(){ location.reload(); };
+  Promise.all([ 'caches' in window ? caches.keys().then(function(k){ return Promise.all(k.map(function(x){ return caches.delete(x); })); }) : 0,
+    navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function(r){ return Promise.all(r.map(function(x){ return x.unregister(); })); }) : 0 ]).then(poi, poi); }, 5000);
+</script>
 </body>
 </html>

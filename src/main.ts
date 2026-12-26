@@ -1,5 +1,6 @@
 import '@fontsource/eb-garamond/400.css'; import '@fontsource/eb-garamond/400-italic.css'; import '@fontsource/eb-garamond/500.css'; import '@fontsource/eb-garamond/500-italic.css'; import '@fontsource/eb-garamond/600.css'; import '@fontsource/eb-garamond/600-italic.css';
 import './stile.css';
+document.documentElement.dataset.avviata = '1';
 import { EditorView, keymap, placeholder, gutter, GutterMarker, Decoration, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { EditorState, Annotation, RangeSetBuilder, StateField, type Text } from '@codemirror/state';
 declare const __VERSIONE__: { numero: string; commit: string; data: string };
