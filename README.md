@@ -13,8 +13,10 @@ In arrivo: rime, forme e sinonimi (tappa 3), varianti e DOCX (4), lettore critic
 ## Metrica
 
 Il motore (`src/metrica.ts`) lavora per regole. `public/lessico.json` contiene solo le parole che le regole
-sbagliano, ricavate dalle pronunce di WikiPron (Wikizionario, licenza CC BY-SA) con `npm run lessico -- file.tsv`,
-più le voci di `scripts/lessico-a-mano.json`. Il collaudo (`prove/metrica.test.ts`) usa versi di pubblico dominio.
+sbagliano (circa 63.000 su 393.000 forme esaminate), ricavate da GLAFF-IT e, per le parole che vi mancano, da
+WikiPron; vi si aggiungono le voci di `scripts/lessico-a-mano.json`. I file di partenza non sono nel repository:
+si scaricano dalle rispettive pagine e si passano a `npm run lessico -- --glaff GLAFFIT.txt --wikipron ita_latn_broad.tsv`.
+Il collaudo (`prove/metrica.test.ts`) usa versi di pubblico dominio.
 
 ## Sviluppo
 

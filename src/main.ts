@@ -369,6 +369,7 @@ function apriSincronia() {
     ${sinc ? `<div class="fila"><button class="pieno" id="s-acc">${u ? 'Esci' : 'Accedi con Google'}</button></div>` : ''}
     <h3>Informazioni</h3>
     <p class="nota">Calamus, quaderno di poesia. Ideato da Paolo Benanti. Uso personale e amatoriale; è vietato ogni uso commerciale. Per la licenza: info@paolobenanti.com</p>
+    <p class="nota">Il lessico degli accenti deriva da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, laboratorio CLLE-ERSS di Tolosa) e da WikiPron, entrambi tratti dal Wikizionario e distribuiti con licenza Creative Commons.</p>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   if (sinc) $('s-acc').onclick = async () => {
     try { if (u) await sinc!.esci(); else await sinc!.accedi(); chiudiFoglio(); }
