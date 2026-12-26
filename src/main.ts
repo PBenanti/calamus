@@ -246,8 +246,8 @@ function disegnaParole(attiva?: { riga: number; da: number }) {
 }
 
 // ---------- fogli inferiori ----------
-function apriFoglio(html: string) { $('foglio').innerHTML = html; $('foglio').hidden = false; $('velo').hidden = false; }
-function chiudiFoglio() { $('foglio').hidden = true; $('velo').hidden = true; if (modo === 'parole') disegnaParole(); }
+function apriFoglio(html: string) { $('foglio').classList.remove('alto'); $('foglio').innerHTML = html; $('foglio').hidden = false; $('velo').hidden = false; }
+function chiudiFoglio() { $('foglio').classList.remove('alto'); $('foglio').hidden = true; $('velo').hidden = true; if (modo === 'parole') disegnaParole(); }
 $('velo').onclick = chiudiFoglio;
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('foglio').hidden) chiudiFoglio(); });
 
@@ -389,6 +389,44 @@ function apriForma() {
   $('chiudi').onclick = chiudiFoglio;
 }
 
+// ---------- miniature ----------
+const èVuota = (p: Poesia) => !p.titolo.trim() && !p.testo.trim();
+function apriMiniature(selezione = false, scelte = new Set<string>()) {
+  const carta = (p: Poesia, i: number) => `<button class="mini${i === qui ? ' aperta' : ''}${scelte.has(p.id) ? ' scelta' : ''}" data-id="${p.id}" data-i="${i}" aria-label="Pagina ${i + 1}${p.titolo ? ': ' + esc(p.titolo) : ''}"${selezione ? ` aria-pressed="${scelte.has(p.id)}"` : ''}>
+      ${selezione ? '<i class="spunta" aria-hidden="true"></i>' : ''}
+      <b>${esc(p.titolo) || '&nbsp;'}</b><span>${esc(p.testo.split('\n').slice(0, 14).join('\n')) || (èVuota(p) ? '<em>pagina bianca</em>' : '')}</span><small>${i + 1}</small></button>`;
+  apriFoglio(`<div class="testata"><h2>${selezione ? `${scelte.size} ${scelte.size === 1 ? 'pagina scelta' : 'pagine scelte'}` : `Pagine (${poesie.length})`}</h2>
+      <button class="bordo" id="m-sel">${selezione ? 'Fine' : 'Seleziona'}</button></div>
+    ${selezione ? `<div class="fila" style="margin:0 0 .6rem"><button class="bordo" id="m-tutte">Tutte</button><button class="bordo" id="m-vuote">Le bianche</button><button class="bordo" id="m-nessuna">Nessuna</button></div>`
+      : '<p class="nota">Tocca una pagina per aprirla.</p>'}
+    <div class="griglia">${poesie.map(carta).join('')}</div>
+    <div class="fila fissa">${selezione ? `<button class="pieno rosso-pieno" id="m-via"${scelte.size ? '' : ' disabled'}>Elimina${scelte.size ? ' ' + scelte.size : ''}</button>` : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('foglio').classList.add('alto');
+  $('m-sel').onclick = () => apriMiniature(!selezione);
+  $('foglio').querySelectorAll<HTMLElement>('.mini').forEach(b => b.onclick = () => {
+    if (!selezione) { chiudiFoglio(); vai(+b.dataset.i!); return; }
+    const id = b.dataset.id!; if (scelte.has(id)) scelte.delete(id); else scelte.add(id);
+    const y = $('foglio').scrollTop; apriMiniature(true, scelte); $('foglio').scrollTop = y;
+  });
+  if (selezione) {
+    $('m-tutte').onclick = () => apriMiniature(true, new Set(poesie.map(p => p.id)));
+    $('m-vuote').onclick = () => apriMiniature(true, new Set(poesie.filter(èVuota).map(p => p.id)));
+    $('m-nessuna').onclick = () => apriMiniature(true);
+    $('m-via').onclick = async () => {
+      const b = $('m-via');
+      if (!b.dataset.conferma) { b.dataset.conferma = '1'; b.textContent = `Conferma: elimina ${scelte.size} ${scelte.size === 1 ? 'pagina' : 'pagine'}`; return; }
+      const tolte = poesie.filter(p => scelte.has(p.id)); const aperta = corrente()?.id;
+      const segna = async (via: boolean) => { for (const p of tolte) { if (via) p.via = true; else delete p.via; p.rev = nuovoId(); p.modificata = Date.now(); await salva('poesie', p); sinc?.manda('poesie', p); } };
+      await segna(true); vista();
+      if (!poesie.length) { const n = nuovaPoesia(); arch.poesie.push(n); await salva('poesie', n); sinc?.manda('poesie', n); vista(); }
+      if (!poesie.some(p => p.id === aperta)) qui = Math.min(qui, poesie.length - 1);
+      mostra(); chiudiFoglio();
+      avvisa(`${tolte.length} ${tolte.length === 1 ? 'pagina eliminata' : 'pagine eliminate'}.`, { etichetta: 'Annulla', fai: async () => { await segna(false); vista(); mostra(); } });
+    };
+  }
+  $('chiudi').onclick = chiudiFoglio;
+}
+
 function apriIndice() {
   const voce = (p: Poesia, i: number) => {
     const primo = p.testo.split('\n').find(r => r.trim()) ?? '';
@@ -398,7 +436,8 @@ function apriIndice() {
   apriFoglio(`<h2>Indice del quaderno</h2>
     <div class="fila" style="margin:0 0 .5rem"><input id="cerca" type="search" placeholder="Cerca nei titoli e nei versi" autocomplete="off" aria-label="Cerca nel quaderno"></div>
     <ul class="elenco">${poesie.map(voce).join('')}</ul>
-    <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+    <div class="fila"><button class="bordo" id="i-mini">Miniature</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('i-mini').onclick = () => apriMiniature();
   $<HTMLInputElement>('cerca').oninput = e => {
     const q = (e.target as HTMLInputElement).value.toLocaleLowerCase('it');
     $('foglio').querySelectorAll<HTMLElement>('.elenco li').forEach((li, i) =>
@@ -505,9 +544,12 @@ function apriSincronia() {
   $('chiudi').onclick = chiudiFoglio;
 }
 
-function avvisa(testo: string) {
-  const a = $('avviso'); a.innerHTML = `<span style="flex:1">${testo}</span><button aria-label="Chiudi">×</button>`; a.hidden = false;
-  a.querySelector('button')!.onclick = () => { a.hidden = true; };
+function avvisa(testo: string, azione?: { etichetta: string; fai: () => void }) {
+  const a = $('avviso');
+  a.innerHTML = `<span style="flex:1">${testo}</span>${azione ? `<button class="azione">${azione.etichetta}</button>` : ''}<button aria-label="Chiudi">×</button>`; a.hidden = false;
+  const b = a.querySelectorAll('button');
+  b[b.length - 1].onclick = () => { a.hidden = true; };
+  if (azione) b[0].onclick = () => { a.hidden = true; azione.fai(); };
 }
 
 // ---------- comandi ----------
@@ -519,6 +561,7 @@ $('b-taccuino').onclick = apriTaccuino;
 $('b-esporta').onclick = () => salvaOra().then(apriEsporta);
 $('stato').onclick = apriSincronia;
 $('piede').onclick = () => salvaOra().then(apriForma);
+$('conta').onclick = () => salvaOra().then(() => apriMiniature());
 $('m-scrivi').onclick = () => impostaModo('scrivi');
 $('m-parole').onclick = () => salvaOra().then(() => impostaModo('parole'));
 $<HTMLInputElement>('titolo').oninput = e => { corrente().titolo = (e.target as HTMLInputElement).value; programmaSalvataggio(); };

@@ -127,3 +127,26 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--segno); out
 .cm-misura .fuori { color: var(--segno); font-weight: 700; }
 .note { margin: .2rem 0 .4rem; padding-left: 1.1rem; font-size: .95rem; line-height: 1.5; }
 .elenco small { white-space: normal; }
+
+/* Miniature delle pagine */
+#conta { color: var(--tenue) !important; text-decoration: underline dotted; text-underline-offset: 3px; }
+#foglio.alto { max-height: 94dvh; height: 94dvh; display: flex; flex-direction: column; }
+#foglio.alto .griglia { flex: 1; overflow-y: auto; }
+.testata { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; }
+.testata h2 { margin: 0 !important; }
+.griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); gap: .7rem; align-content: start; padding: .3rem .2rem .6rem; }
+.mini { position: relative; aspect-ratio: 3 / 4; min-height: 0; padding: .45rem .45rem 1.1rem .55rem; text-align: left; overflow: hidden; display: flex; flex-direction: column;
+  background: var(--carta); border: 1px solid #d9d3c6; border-radius: 2px 6px 6px 2px; box-shadow: 0 1px 4px rgba(60,50,30,.18); }
+.mini b { font-size: .6rem; font-style: italic; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.mini span { font-size: .4rem; line-height: 1.55; white-space: pre; overflow: hidden; color: #3a3833; flex: 1; }
+.mini span em { color: #bdb8ae; }
+.mini small { position: absolute; left: 0; right: 0; bottom: .25rem; text-align: center; font-size: .6rem; color: var(--tenue); }
+.mini.aperta { border-color: var(--inchiostro); box-shadow: 0 0 0 2px var(--inchiostro); }
+.mini.scelta { box-shadow: 0 0 0 3px var(--segno); border-color: var(--segno); }
+.spunta { position: absolute; top: .3rem; right: .3rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 1.5px solid #b9b2a4; background: #fff; }
+.scelta .spunta { background: var(--segno); border-color: var(--segno); }
+.scelta .spunta::after { content: "✓"; color: #fff; font-style: normal; font-size: .75rem; position: absolute; inset: 0; display: grid; place-items: center; }
+.fissa { flex: none; }
+.rosso-pieno { background: var(--segno) !important; }
+button:disabled { opacity: .45; cursor: default; }
+#avviso .azione { text-decoration: underline; padding: 0 .5rem; font-weight: 600; }
