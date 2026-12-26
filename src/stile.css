@@ -194,3 +194,24 @@ body.solo-testo .cm-content { max-width: 36rem; margin: 0 auto; }
 body.solo-testo .rima { color: inherit; font-weight: inherit; }
 body.solo-testo #b-pieno { position: fixed; top: calc(.4rem + env(safe-area-inset-top)); right: .5rem; opacity: .4; font-size: 1.5rem; }
 body.solo-testo #app { padding-top: 0; padding-bottom: 0; }
+
+/* Menu, impostazioni, modelli */
+#b-indice, #b-imp { font-size: 1.25rem; min-width: 44px; padding: .3rem .5rem; }
+.traccia { font-family: var(--serif); color: #b3ada1; user-select: none; -webkit-user-select: none; }
+.tr-verso { height: var(--interlinea); display: flex; align-items: center; gap: .6rem; padding-left: 2.2em; }
+.tr-linea { flex: 1; max-width: 9rem; border-bottom: 1.5px dashed #d5cfc2; transform: translateY(.35em); }
+.tr-nota { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-nota b { color: var(--segno); font-weight: 600; opacity: .75; }
+.tr-nota i { font-variant: small-caps; font-style: normal; letter-spacing: .03em; }
+.tr-stacco { height: var(--interlinea); }
+.tr-coda { font-size: .78rem; font-style: italic; line-height: var(--interlinea); padding-left: 2.2em; }
+body.solo-testo .traccia { display: none; }
+.modello-intero { background: #fff; border: 1px solid var(--riga); border-radius: .5rem; padding: .4rem .6rem; margin: .4rem 0; color: #7b766d; overflow-y: auto; flex: 1; min-height: 8rem; }
+.modello-intero .tr-verso { padding-left: .2rem; height: 1.7rem; } .modello-intero .tr-stacco { height: 1rem; } .modello-intero .tr-coda { padding-left: .2rem; }
+.modello-intero .tr-linea { max-width: 7rem; border-color: #bdb6a8; }
+.modelli { grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); }
+.modello b { font-size: .8rem !important; font-style: normal !important; white-space: normal !important; margin-bottom: .3rem; }
+.ritmo { display: flex !important; flex-direction: column; gap: .32rem; white-space: normal !important; }
+.ritmo i { display: flex; flex-direction: column; gap: 2px; }
+.ritmo u { display: block; height: 3px; border-radius: 2px; background: #cfc8ba; text-decoration: none; font-size: 0; }
+.ritmo i:nth-child(odd) u { background: #b9b1a1; }

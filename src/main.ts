@@ -1,13 +1,14 @@
 import './stile.css';
-import { EditorView, keymap, placeholder, gutter, GutterMarker, Decoration, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import { EditorState, Annotation, RangeSetBuilder } from '@codemirror/state';
+import { EditorView, keymap, placeholder, gutter, GutterMarker, Decoration, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { EditorState, Annotation, RangeSetBuilder, StateField, type Text } from '@codemirror/state';
+declare const __VERSIONE__: { numero: string; commit: string; data: string };
 import { scandisci, analizza, ultimaParola, vocaliDi, consonantiDi, type Lessico } from './metrica';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { tutti, salva, nuovoId, soloMemoria, SCHEMA, type Poesia, type Frammento } from './db';
 import { config } from './firebase-config';
 import { creaDocx, stampa, leggi, zitto, staLeggendo, type Brano } from './uscite';
 import { impostazioni, chiedi, riduciFoto, MODELLO_PREDEFINITO, SISTEMA_LETTORE, SISTEMA_DOMANDA, SISTEMA_FOTO } from './modello';
-import { FORME, controlla, type Esito, type Verso } from './forme';
+import { FORME, controlla, tracciaRestante, tracciaIntera, type Esito, type Verso, type Gruppo, type Forma } from './forme';
 import { scomponi, scheda, aggiungi, togli, sostituisci, sospese, type Pezzo } from './parole';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -110,6 +111,29 @@ const colori = ViewPlugin.fromClass(class {
   }
 }, { decorations: v => v.decorations });
 
+// ---------- traccia del modello: i versi che restano da scrivere, come segnaposti sotto il testo ----------
+function htmlGruppi(gruppi: Gruppo[], staccoIniziale = false): string {
+  return gruppi.map((g, i) => `${i > 0 || staccoIniziale ? '<div class="tr-stacco"></div>' : ''}${g.versi.map(([rima, misura], n) =>
+    `<div class="tr-verso"><span class="tr-linea"></span><span class="tr-nota">${n === 0 && g.parte ? `<i>${esc(g.parte)}</i> · ` : ''}<b>${esc(rima)}</b> · ${esc(misura)}</span></div>`).join('')}`).join('');
+}
+class Traccia extends WidgetType {
+  constructor(readonly html: string) { super(); }
+  eq(o: Traccia) { return o.html === this.html; }
+  toDOM() { const d = document.createElement('div'); d.className = 'traccia'; d.setAttribute('aria-label', 'Versi che restano da scrivere secondo il modello'); d.innerHTML = this.html; return d; }
+  ignoreEvent() { return true; }
+}
+function calcolaTraccia(doc: Text): DecorationSet {
+  const f = FORME.find(x => x.id === poesie[qui]?.forma); if (!f) return Decoration.none;
+  const t = tracciaRestante(f, doc.toString());
+  const html = htmlGruppi(t.gruppi, t.stacco) + (t.nota ? `<div class="tr-coda">${esc(t.nota)}</div>` : '');
+  return html ? Decoration.set([Decoration.widget({ widget: new Traccia(html), block: true, side: 1 }).range(doc.length)]) : Decoration.none;
+}
+const traccia = StateField.define<DecorationSet>({
+  create: st => calcolaTraccia(st.doc),
+  update: (v, tr) => tr.docChanged || tr.annotation(Aggiorna) ? calcolaTraccia(tr.state.doc) : v,
+  provide: f => EditorView.decorations.from(f),
+});
+
 class Misura extends GutterMarker {
   constructor(readonly t: string, fuori = false) { super(); this.elementClass = fuori ? 'fuori' : ''; }
   eq(o: Misura) { return o.t === this.t && o.elementClass === this.elementClass; }
@@ -132,7 +156,7 @@ const editor = new EditorView({
   state: EditorState.create({
     doc: '',
     extensions: [
-      margine, colori, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
+      margine, colori, traccia, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
       placeholder('Scrivi qui il primo verso…'),
       EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Testo della poesia' }),
       EditorView.updateListener.of(u => {
@@ -413,10 +437,12 @@ function apriForma() {
   apriFoglio(`<h2>Forma</h2>
     <p class="nota">La guida descrive che cosa manca o eccede rispetto alla forma scelta. Non impedisce mai di scrivere.</p>
     ${scelta && e ? `<h3>${esc(scelta.nome)}: ${esc(e.sintesi)}</h3>${e.note.length ? `<ul class="note">${e.note.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="nota">Misure, strofe e rime corrispondono alla forma.</p>'}` : ''}
+    ${scelta ? `<div class="fila" style="margin:0 0 .3rem"><button class="bordo" id="f-modello">Com’è costruito il modello</button></div>` : ''}
     <h3>Scegli</h3><ul class="elenco">
       <li><button data-f=""><span>${!scelta ? '✓ ' : ''}Verso libero</span><small>Nessuna guida: l’officina si limita a descrivere.</small></button></li>
       ${FORME.map(f => `<li><button data-f="${f.id}"><span>${f.id === p.forma ? '✓ ' : ''}${esc(f.nome[0].toUpperCase() + f.nome.slice(1))}</span><small>${esc(f.descrizione)}</small></button></li>`).join('')}
     </ul><div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  if (scelta) $('f-modello').onclick = () => apriModelli(scelta.id);
   $('foglio').querySelectorAll<HTMLElement>('[data-f]').forEach(b => b.onclick = async () => {
     if (b.dataset.f) p.forma = b.dataset.f; else delete p.forma;
     await salvaOra(); rinfrescaMargine(); apriForma(); $('foglio').scrollTop = 0;
@@ -514,6 +540,7 @@ function apriGuida() {
     ${v('Taccuino', 'Per i versi al volo: si appuntano e poi si portano in fondo alla pagina aperta con un tocco.')}
     ${v('Parole', 'Toccando una parola si apre la sua scheda: alternative scritte da te, sinonimi suggeriti, rime. Toccare un’alternativa la prova nel verso; la parola tolta resta in scheda.')}
     ${v('Misura', 'A margine di ogni verso c’è il numero delle sillabe metriche e, se il verso rima, la lettera dello schema. Toccando il numero si vedono sillabe e accenti, si separano o riuniscono le vocali che si incontrano, si corregge l’accento di una parola e si tengono da parte altre stesure del verso (segnate da un punto).')}
+    ${v('Modelli', 'Dal menu ☰, «Modelli di componimento» mostra com’è costruita ogni forma e apre una pagina già impostata: sotto il testo compaiono i segnaposti dei versi che restano, con rima e misura attese.')}
     ${v('Forma', 'La riga in fondo alla pagina mostra lo schema delle rime. Toccandola si sceglie una forma chiusa come guida: i versi che non la rispettano hanno la misura in rosso.')}
     ${v('Stesure', 'La pagina conserva il suo stato quando riprendi a scrivere dopo una pausa. Da «Stesure» si torna a uno stato precedente.')}
     ${v('Pagine e sillogi', 'Toccando «pagina … di …» si aprono le miniature: lì si selezionano più pagine per eliminarle, spostarle o raccoglierle in una silloge. Le pagine eliminate stanno nel cestino.')}
@@ -618,6 +645,61 @@ function apriMiniature(selezione = false, scelte = new Set<string>(), filtro = '
     };
   }
   $('chiudi').onclick = chiudiFoglio;
+}
+
+// ---------- menu e modelli di componimento ----------
+function apriMenu() {
+  apriFoglio(`<h2>Calamus</h2><ul class="elenco">
+    <li><button id="mn-indice"><span>Indice</span><small>l’elenco delle pagine, con la ricerca</small></button></li>
+    <li><button id="mn-mini"><span>Miniature</span><small>tutte le pagine a colpo d’occhio; sillogi, spostamenti, cestino</small></button></li>
+    <li><button id="mn-modelli"><span>Modelli di componimento</span><small>sonetto, ballata, terzine…: come sono costruiti, e una pagina già impostata</small></button></li>
+    <li><button id="mn-guida"><span>Guida</span></button></li>
+    <li><button id="mn-imp"><span>Impostazioni</span><small>sincronia, modello linguistico, versione e aggiornamenti</small></button></li></ul>
+    <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('mn-indice').onclick = apriIndice; $('mn-mini').onclick = () => apriMiniature(); $('mn-modelli').onclick = () => apriModelli();
+  $('mn-guida').onclick = apriGuida; $('mn-imp').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
+}
+function apriModelli(id?: string) {
+  const f = FORME.find(x => x.id === id);
+  if (!f) {
+    apriFoglio(`<div class="testata"><h2>Modelli di componimento</h2></div>
+      <p class="nota">Scegli un modello per vedere com’è costruito. Da lì puoi aprire una pagina già impostata, con i segnaposti dei versi da scrivere.</p>
+      <div class="griglia modelli">${FORME.map(x => `<button class="mini modello" data-m="${x.id}"><b>${esc(x.nome[0].toUpperCase() + x.nome.slice(1))}</b>
+        <span class="ritmo">${tracciaIntera(x).map(g => `<i>${g.versi.map(([r]) => `<u>${esc(r.replace(/^parol[ae] /, ''))}</u>`).join('')}</i>`).join('')}</span></button>`).join('')}</div>
+      <div class="fila fissa"><button class="bordo" id="indietro">Indietro</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
+    $('foglio').classList.add('alto');
+    $('foglio').querySelectorAll<HTMLElement>('[data-m]').forEach(b => b.onclick = () => apriModelli(b.dataset.m));
+    $('indietro').onclick = apriMenu; $('chiudi').onclick = chiudiFoglio; return;
+  }
+  const t = tracciaRestante(f, '');
+  apriFoglio(`<div class="testata"><h2>${esc(f.nome[0].toUpperCase() + f.nome.slice(1))}</h2></div>
+    <p class="nota">${esc(f.descrizione)}</p>
+    <div class="traccia modello-intero">${htmlGruppi(tracciaIntera(f))}${t.nota ? `<div class="tr-coda">${esc(t.nota)}</div>` : ''}</div>
+    <p class="nota">Ogni riga è un verso: la lettera dice con quali versi rima, la parola accanto la misura. Sulla pagina i segnaposti stanno sotto il testo e si consumano mentre scrivi.</p>
+    <div class="fila fissa"><button class="pieno" id="md-nuova">Nuova pagina con questo modello</button><button class="bordo" id="md-qui">Usalo in questa pagina</button><button class="bordo" id="indietro">Indietro</button></div>`);
+  $('foglio').classList.add('alto');
+  $('md-nuova').onclick = async () => { chiudiFoglio(); await aggiungiPagina(); corrente().forma = f.id; await salvaOra(); rinfrescaMargine(); };
+  $('md-qui').onclick = async () => { corrente().forma = f.id; await salvaOra(); rinfrescaMargine(); chiudiFoglio(); };
+  $('indietro').onclick = () => apriModelli();
+}
+
+// ---------- versione e aggiornamenti ----------
+let versioneInRete: typeof __VERSIONE__ | null = null, ultimaVerifica = 0;
+async function verificaVersione(): Promise<'pari' | 'nuova' | 'ignota'> {
+  try {
+    const r = await fetch('versione.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return 'ignota';
+    versioneInRete = await r.json(); ultimaVerifica = Date.now();
+    return versioneInRete!.commit === __VERSIONE__.commit ? 'pari' : 'nuova';
+  } catch { return 'ignota'; }
+}
+async function aggiornaOra() {
+  await salvaOra();
+  try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); for (const k of await caches.keys()) await caches.delete(k); } catch { /* si ricarica comunque */ }
+  location.reload();
+}
+async function verificaInSilenzio() {
+  if (Date.now() - ultimaVerifica < 30 * 60e3) return;
+  if (await verificaVersione() === 'nuova') avvisa('È disponibile una versione più recente di Calamus.', { etichetta: 'Aggiorna', fai: aggiornaOra });
 }
 
 function apriIndice() {
@@ -736,7 +818,7 @@ function apriEsporta() {
 
 function apriSincronia() {
   const u = sinc?.utente();
-  apriFoglio(`<h2>Calamus</h2>
+  apriFoglio(`<h2>Impostazioni</h2>
     <h3>Sincronia</h3>
     <p class="nota">${!sinc ? 'La sincronia non è ancora configurata: i testi restano su questo dispositivo.'
       : u ? `Collegato come ${esc(u.email ?? '')}. Stato: ${esc(statoSinc)}.` : 'Non collegato: i testi restano su questo dispositivo.'}</p>
@@ -747,12 +829,24 @@ function apriSincronia() {
       <div class="fila"><input id="i-modello" value="${esc(impostazioni.nome)}" autocapitalize="none" autocomplete="off" aria-label="Nome del modello"></div>
       <div class="fila"><button class="pieno">${impostazioni.acceso ? 'Salva' : 'Salva e accendi'}</button>${impostazioni.acceso ? '<button type="button" class="bordo" id="mod-spegni">Spegni</button>' : ''}${impostazioni.haChiave ? '<button type="button" class="bordo rosso" id="mod-dimentica">Dimentica la chiave</button>' : ''}</div></form>
     <p class="nota">La chiave resta su questo dispositivo e non si sincronizza: va inserita su ciascuno. Chi avesse accesso al dispositivo sbloccato potrebbe leggerla.</p>
+    <h3>Versione e aggiornamenti</h3>
+    <p class="nota">Calamus ${esc(__VERSIONE__.numero)}, compilata il ${new Date(__VERSIONE__.data).toLocaleString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })} (${esc(__VERSIONE__.commit)}).</p>
+    <p class="nota" id="v-esito" aria-live="polite"></p>
+    <div class="fila" style="margin:0 0 .4rem"><button class="bordo" id="v-verifica">Verifica aggiornamenti</button><button class="pieno" id="v-aggiorna" hidden>Aggiorna ora</button></div>
     <h3>Informazioni</h3>
     <div class="fila" style="margin:0 0 .4rem"><button class="bordo" id="apri-guida">Guida</button></div>
     <p class="nota">Calamus, quaderno di poesia. Ideato da Paolo Benanti. Uso personale e amatoriale; è vietato ogni uso commerciale. Per la licenza: info@paolobenanti.com</p>
     <p class="nota">Lessico degli accenti e rimario derivano da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, laboratorio CLLE-ERSS di Tolosa) e da WikiPron, entrambi tratti dal Wikizionario. GLAFF-IT è distribuito con licenza Creative Commons BY-SA 3.0, e così i dati che ne derivano. I sinonimi vengono da MultiWordNet (FBK, CC BY 3.0) e ItalWordNet (CNR, ODC-BY), tramite Open Multilingual Wordnet.</p>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   $('apri-guida').onclick = apriGuida;
+  const esitoVersione = (e: 'pari' | 'nuova' | 'ignota') => {
+    const quando = versioneInRete ? new Date(versioneInRete.data).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+    $('v-esito').textContent = e === 'pari' ? 'Stai usando la versione più recente.' : e === 'nuova' ? `C’è una versione più recente, del ${quando}.` : 'Non riesco a verificare: serve la rete.';
+    $('v-aggiorna').hidden = e !== 'nuova';
+  };
+  $('v-verifica').onclick = async () => { $('v-esito').textContent = 'Verifico…'; esitoVersione(await verificaVersione()); };
+  $('v-aggiorna').onclick = aggiornaOra;
+  if (versioneInRete) esitoVersione(versioneInRete.commit === __VERSIONE__.commit ? 'pari' : 'nuova');
   $<HTMLFormElement>('f-mod').onsubmit = e => {
     e.preventDefault(); const k = $<HTMLInputElement>('i-chiave').value.trim();
     if (k) impostazioni.chiave(k);
@@ -781,7 +875,8 @@ function avvisa(testo: string, azione?: { etichetta: string; fai: () => void }) 
 $('b-prec').onclick = () => vai(qui - 1);
 $('b-succ').onclick = () => qui === poesie.length - 1 ? aggiungiPagina() : vai(qui + 1);
 $('b-nuova').onclick = () => aggiungiPagina();
-$('b-indice').onclick = () => salvaOra().then(apriIndice);
+$('b-indice').onclick = () => salvaOra().then(apriMenu);
+$('b-imp').onclick = () => salvaOra().then(apriSincronia);
 $('b-taccuino').onclick = apriTaccuino;
 $('b-esporta').onclick = () => salvaOra().then(apriEsporta);
 $('stato').onclick = apriSincronia;
@@ -859,6 +954,8 @@ $('pagina').addEventListener('touchend', e => {
     avvisa('È passata più di una settimana dall’ultima copia di sicurezza: la trovi in Esporta.');
   if (!ultima) try { localStorage.setItem('ultima-copia', String(Date.now())); } catch {}
   navigator.storage?.persist?.().catch(() => {});
+  verificaInSilenzio();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) verificaInSilenzio(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:' && self === top)
     navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

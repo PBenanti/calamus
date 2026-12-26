@@ -13,6 +13,50 @@ export interface Forma {
 }
 
 const TERZINE = ['CDCDCD', 'CDECDE', 'CDEDCE', 'CDECED', 'CDCCDC', 'CDEEDC', 'CDEDEC'];
+/** Un gruppo di versi del modello: una strofa o una sua parte, con rima e misura attese per ogni verso. */
+export interface Gruppo { parte?: string; versi: [rima: string, misura: string][] }
+const E = 'endecasillabo', S = 'endecasillabo o settenario';
+const gruppo = (parte: string, schema: string, misura = E): Gruppo => ({ parte, versi: [...schema].map(l => [l, misura]) });
+const TRACCE: Record<string, Gruppo[]> = {
+  sonetto: [gruppo('prima quartina', 'ABBA'), gruppo('seconda quartina', 'ABBA'), gruppo('prima terzina', 'CDC'), gruppo('seconda terzina', 'DCD')],
+  ottava: [gruppo('ottava', 'ABABABCC')],
+  sestarima: [gruppo('sestina', 'ABABCC')],
+  sestina: [['1', '2', '3', '4', '5', '6'], ['6', '1', '5', '2', '4', '3'], ['3', '6', '4', '1', '2', '5'], ['5', '3', '2', '6', '1', '4'], ['4', '5', '1', '3', '6', '2'], ['2', '4', '6', '5', '3', '1']]
+    .map((o, i) => ({ parte: `${i + 1}ª strofa`, versi: o.map(n => [`parola ${n}`, E] as [string, string]) }))
+    .concat([{ parte: 'congedo', versi: [['parole 1 e 2', E], ['parole 3 e 4', E], ['parole 5 e 6', E]] }]),
+  ballata: [gruppo('ripresa', 'XX', S), { parte: 'stanza: due piedi e volta', versi: [['A', S], ['B', S], ['A', S], ['B', S], ['B', S], ['X', S]] }],
+  quartine: [gruppo('quartina', 'ABAB', 'misura a scelta')],
+  distici: [gruppo('distico', 'AA', 'misura a scelta')],
+  haiku: [{ versi: [['—', 'quinario'], ['—', 'settenario'], ['—', 'quinario']] }],
+};
+/** Il gruppo atteso per la strofa numero k (da zero) della forma; undefined se la forma è finita. */
+export function tracciaDi(forma: Forma, k: number): Gruppo | undefined {
+  const L = (n: number) => String.fromCharCode(65 + (n % 26));
+  if (forma.speciale === 'terzarima') return { parte: k === 0 ? 'terzine a rima incatenata' : undefined, versi: [[L(k), E], [L(k + 1), E], [L(k), E]] };
+  const t = TRACCE[forma.id]; if (!t) return undefined;
+  if (forma.speciale === 'ballata') return k === 0 ? t[0] : t[1];
+  return forma.strofe ? t[k] : t[0];
+}
+/** Che cosa resta da scrivere: i versi mancanti della strofa in corso e le strofe che seguono. */
+export function tracciaRestante(forma: Forma, testo: string): { gruppi: Gruppo[]; stacco: boolean; nota?: string } {
+  let k = 0, j = 0;
+  for (const riga of testo.replace(/\n$/, '').split('\n')) { if (riga.trim()) j++; else if (j > 0) { k++; j = 0; } }   // un solo a capo finale è il verso che si sta per scrivere
+  const gruppi: Gruppo[] = []; const corrente = tracciaDi(forma, k);
+  const resto = corrente ? corrente.versi.slice(j) : [];
+  if (resto.length) gruppi.push({ parte: j === 0 ? corrente!.parte : undefined, versi: resto });
+  if (forma.strofe) for (let i = k + 1; tracciaDi(forma, i); i++) gruppi.push(tracciaDi(forma, i)!);
+  else if (!resto.length || forma.speciale === 'ballata' && k === 0) { const s = tracciaDi(forma, k + 1); if (s) gruppi.push(s); }
+  const nota = forma.id === 'sonetto' ? 'Le quartine possono essere anche ABAB ABAB; le terzine anche CDE CDE o CDE DCE.'
+    : forma.speciale === 'terzarima' ? 'Si chiude con un verso isolato, in rima con il centrale dell’ultima terzina.'
+    : forma.speciale === 'ballata' ? 'La ripresa può avere da uno a quattro versi: piedi e volta si adattano.' : !forma.strofe ? 'La strofa si ripete quante volte vuoi.' : undefined;
+  return { gruppi, stacco: j > 0 && !resto.length, nota };
+}
+/** Il modello intero, per la pagina dei modelli. */
+export function tracciaIntera(forma: Forma): Gruppo[] {
+  if (forma.strofe) return forma.strofe.map((_, i) => tracciaDi(forma, i)!).filter(Boolean);
+  return [0, 1, 2].slice(0, forma.speciale === 'terzarima' ? 3 : 2).map(i => tracciaDi(forma, i)!).filter(Boolean);
+}
+
 export const FORME: Forma[] = [
   { id: 'sonetto', nome: 'sonetto', descrizione: 'Quattordici endecasillabi: due quartine (ABBA ABBA o ABAB ABAB) e due terzine su due o tre rime nuove.',
     strofe: [4, 4, 3, 3], misure: 11, schemi: ['ABBAABBA', 'ABABABAB'].flatMap(q => TERZINE.map(t => q + t)) },
