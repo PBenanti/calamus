@@ -35,3 +35,35 @@ for (const [titolo, atteso] of attesi) {
 }
 console.log(`Schemi di rima: ${schemiGiusti}/${attesi.length} sonetti`);
 if (schemiGiusti < attesi.length - 1) process.exitCode = 1;
+
+// Guide delle forme.
+import { FORME, controlla, type Verso } from '../src/forme.ts';
+function strofe(testo: string): Verso[][] {
+  const out: Verso[][] = [[]];
+  testo.split('\n').forEach((v, riga) => {
+    if (!v.trim()) { if (out[out.length - 1].length) out.push([]); return; }
+    const u = ultimaParola(v)!; out[out.length - 1].push({ riga, misura: scandisci(v, lessico).misura, rima: analizza(u, lessico).rima, parola: u.toLowerCase() });
+  });
+  return out.filter(s => s.length);
+}
+const forma = (id: string) => FORME.find(f => f.id === id)!;
+const testoDi = (t: string) => [...CORPUS, ...CONTROLLO].find(x => x.titolo === t)!.versi;
+const casi: [string, string, string, (e: ReturnType<typeof controlla>) => boolean][] = [
+  ['sonetto', 'Petrarca, Canzoniere 1', 'in regola', e => e.inRegola],
+  ['sonetto', 'Foscolo, A Zacinto', 'in regola', e => e.inRegola],
+  ['sonetto', 'Foscolo, Alla sera', 'un solo punto: il verso con «aere»', e => e.note.length === 1 && e.note[0].startsWith('Verso 5')],
+  ['sonetto', 'Leopardi, L\'infinito', 'un verso in più e rime da rivedere', e => !e.inRegola && e.note.some(n => n.includes('in più'))],
+  ['terzine', 'Dante, Inferno I, 1-12', 'rime incatenate giuste, manca la chiusura', e => e.note.some(n => n.includes('chiusura')) && !e.note.some(n => n.includes('rimare'))],
+  ['quartine', 'Pascoli, Lavandare', 'strofe di tre versi segnalate', e => !e.inRegola],
+];
+let formeGiuste = 0;
+for (const [id, titolo, attesa, prova] of casi) {
+  const e = controlla(forma(id), strofe(testoDi(titolo)));
+  if (prova(e)) formeGiuste++; else console.log(`  ${id} su ${titolo}: atteso «${attesa}», ottenuto «${e.sintesi}»\n    ${e.note.join('\n    ')}`);
+}
+const sonettoAMeta = controlla(forma('sonetto'), strofe(testoDi('Petrarca, Canzoniere 1').split('\n').slice(0, 6).join('\n')));
+if (sonettoAMeta.sintesi === 'mancano 8 versi') formeGiuste++; else console.log('  sonetto a metà:', sonettoAMeta.sintesi, sonettoAMeta.note);
+const haiku = controlla(forma('haiku'), strofe('Il vecchio stagno\nuna rana si tuffa\nrumore d\'acqua'));
+if (haiku.inRegola) formeGiuste++; else console.log('  haiku:', haiku.sintesi, haiku.note);
+console.log(`Guide delle forme: ${formeGiuste}/${casi.length + 2} casi`);
+if (formeGiuste < casi.length + 2) process.exitCode = 1;

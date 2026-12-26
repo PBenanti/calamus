@@ -8,7 +8,8 @@ I testi restano sul dispositivo e, dopo l'accesso, si sincronizzano con Firestor
 
 Tappa 3 di 5. Fatti: quaderno, taccuino, parole-etichetta, indice, esportazione, sincronia;
 misura del verso a margine, scansione con sinalefi e accenti correggibili;
-rime colorate, schema della strofa, rimario con assonanze e consonanze, sinonimi suggeriti.
+rime colorate, schema della strofa, rimario con assonanze e consonanze, sinonimi suggeriti,
+guide delle forme chiuse (sonetto, terzine, ottava, sesta rima, sestina, quartine, distici, haiku).
 In arrivo: varianti e DOCX (tappa 4), lettore critico e descrittore da foto (5).
 
 ## Metrica

@@ -121,3 +121,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--segno); out
 .rimario span button:disabled { color: var(--segno); opacity: 1; }
 .rimario span button:disabled::after { content: " ✓"; }
 #piede { text-align: left; }
+
+/* Guide delle forme */
+#piede { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; min-height: 30px; }
+.cm-misura .fuori { color: var(--segno); font-weight: 700; }
+.note { margin: .2rem 0 .4rem; padding-left: 1.1rem; font-size: .95rem; line-height: 1.5; }
+.elenco small { white-space: normal; }

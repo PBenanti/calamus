@@ -5,6 +5,7 @@ import { scandisci, analizza, ultimaParola, vocaliDi, consonantiDi, type Lessico
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { tutti, salva, nuovoId, soloMemoria, SCHEMA, type Poesia, type Frammento } from './db';
 import { config } from './firebase-config';
+import { FORME, controlla, type Esito, type Verso } from './forme';
 import { scomponi, scheda, aggiungi, togli, sostituisci, sospese, type Pezzo } from './parole';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -51,7 +52,7 @@ const Aggiorna = Annotation.define<boolean>();
 function rinfrescaMargine() { giro++; editor.dispatch({ annotations: Aggiorna.of(true) }); aggiornaPiede(); }
 const misuraDi = (verso: string) => scandisci(verso, lessico, corrente()?.metrica?.[verso.trim()]);
 // ---------- rime ----------
-interface RigaSchema { lettera: string; colore: number; da: number; a: number; misura: number; incerta: boolean; rima: string }
+interface RigaSchema { lettera: string; colore: number; da: number; a: number; misura: number; incerta: boolean; rima: string; parola: string }
 let memoSchema = { testo: '\u0000', giro: -1, righe: [] as (RigaSchema | null)[] }; let giro = 0;
 function schemaDi(testo: string): (RigaSchema | null)[] {
   if (memoSchema.testo === testo && memoSchema.giro === giro) return memoSchema.righe;
@@ -59,7 +60,7 @@ function schemaDi(testo: string): (RigaSchema | null)[] {
   const grezze = versi.map(v => {
     const u = v.trim() ? ultimaParola(v) : null; if (!u) return null;
     const s = misuraDi(v); const rima = analizza(u, lessico).rima; conta.set(rima, (conta.get(rima) ?? 0) + 1);
-    const da = v.lastIndexOf(u); return { rima, da, a: da + u.length, misura: s.misura, incerta: s.incerta };
+    const da = v.lastIndexOf(u); return { rima, da, a: da + u.length, misura: s.misura, incerta: s.incerta, parola: u.toLocaleLowerCase('it') };
   });
   const lettere = new Map<string, number>();
   const righe = grezze.map(g => {
@@ -87,6 +88,15 @@ function riepilogo(testo: string): string {
   const schema = tutti.some(x => x.colore >= 0) ? piene.map(x => x.map(y => y.lettera).join('')).join(' ') : '';
   return [forma, schema].filter(Boolean).join(' · ');
 }
+/** Esito della guida per la forma scelta nella pagina aperta; null in verso libero. */
+let memoForma = { chiave: '', esito: null as Esito | null };
+function esitoForma(): Esito | null {
+  const p = corrente(); const f = FORME.find(x => x.id === p?.forma); if (!p || !f) return null;
+  const chiave = f.id + giro + p.testo; if (memoForma.chiave === chiave) return memoForma.esito;
+  const strofe: Verso[][] = [[]];
+  schemaDi(p.testo).forEach((r, riga) => { if (r) strofe[strofe.length - 1].push({ riga, misura: r.misura, rima: r.rima, parola: r.parola }); else if (strofe[strofe.length - 1].length) strofe.push([]); });
+  memoForma = { chiave, esito: controlla(f, strofe.filter(x => x.length)) }; return memoForma.esito;
+}
 const colori = ViewPlugin.fromClass(class {
   decorations: DecorationSet;
   constructor(v: EditorView) { this.decorations = this.calcola(v); }
@@ -99,15 +109,15 @@ const colori = ViewPlugin.fromClass(class {
 }, { decorations: v => v.decorations });
 
 class Misura extends GutterMarker {
-  constructor(readonly t: string) { super(); }
-  eq(o: Misura) { return o.t === this.t; }
+  constructor(readonly t: string, fuori = false) { super(); this.elementClass = fuori ? 'fuori' : ''; }
+  eq(o: Misura) { return o.t === this.t && o.elementClass === this.elementClass; }
   toDOM() { const e = document.createElement('span'); e.textContent = this.t; return e; }
 }
 const margine = gutter({
   class: 'cm-misura',
   lineMarker(view, riga) {
-    const r = schemaDi(view.state.doc.toString())[view.state.doc.lineAt(riga.from).number - 1];
-    return r?.misura ? new Misura(r.misura + (r.incerta ? '?' : '') + (r.colore >= 0 ? ' ' + r.lettera : '')) : null;
+    const n = view.state.doc.lineAt(riga.from).number - 1; const r = schemaDi(view.state.doc.toString())[n];
+    return r?.misura ? new Misura(r.misura + (r.incerta ? '?' : '') + (r.colore >= 0 ? ' ' + r.lettera : ''), !!esitoForma()?.righe.has(n)) : null;
   },
   lineMarkerChange: u => u.docChanged || u.transactions.some(t => t.annotation(Aggiorna)),
   domEventHandlers: { mousedown(view, riga) { apriScansione(view.state.doc.lineAt(riga.from).number - 1); return true; } },
@@ -133,8 +143,9 @@ const editor = new EditorView({
 
 function aggiornaPiede() {
   const p = corrente(); if (!p) return;
-  const r = riepilogo(p.testo);
-  $('piede').textContent = (r ? r + ' — ' : '') + 'modificata il ' + data(p.modificata);
+  const r = riepilogo(p.testo); const f = FORME.find(x => x.id === p.forma); const e = esitoForma();
+  const schema = r.includes('·') ? r.split(' · ').pop()! : /^[A-Zx ]+$/.test(r) ? r : '';
+  $('piede').textContent = (f && e ? `${f.nome}: ${e.sintesi}${schema ? ' · ' + schema : ''}` : r || 'forma libera') + ' — ' + data(p.modificata);
 }
 function programmaSalvataggio() {
   $('stato').textContent = 'scrivo…';
@@ -362,6 +373,22 @@ function apriScansione(riga: number) {
   $('chiudi').onclick = chiudiFoglio;
 }
 
+function apriForma() {
+  const p = corrente(); const e = esitoForma(); const scelta = FORME.find(x => x.id === p.forma);
+  apriFoglio(`<h2>Forma</h2>
+    <p class="nota">La guida descrive che cosa manca o eccede rispetto alla forma scelta. Non impedisce mai di scrivere.</p>
+    ${scelta && e ? `<h3>${esc(scelta.nome)}: ${esc(e.sintesi)}</h3>${e.note.length ? `<ul class="note">${e.note.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="nota">Misure, strofe e rime corrispondono alla forma.</p>'}` : ''}
+    <h3>Scegli</h3><ul class="elenco">
+      <li><button data-f=""><span>${!scelta ? '✓ ' : ''}Verso libero</span><small>Nessuna guida: l’officina si limita a descrivere.</small></button></li>
+      ${FORME.map(f => `<li><button data-f="${f.id}"><span>${f.id === p.forma ? '✓ ' : ''}${esc(f.nome[0].toUpperCase() + f.nome.slice(1))}</span><small>${esc(f.descrizione)}</small></button></li>`).join('')}
+    </ul><div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('foglio').querySelectorAll<HTMLElement>('[data-f]').forEach(b => b.onclick = async () => {
+    if (b.dataset.f) p.forma = b.dataset.f; else delete p.forma;
+    await salvaOra(); rinfrescaMargine(); apriForma(); $('foglio').scrollTop = 0;
+  });
+  $('chiudi').onclick = chiudiFoglio;
+}
+
 function apriIndice() {
   const voce = (p: Poesia, i: number) => {
     const primo = p.testo.split('\n').find(r => r.trim()) ?? '';
@@ -491,6 +518,7 @@ $('b-indice').onclick = () => salvaOra().then(apriIndice);
 $('b-taccuino').onclick = apriTaccuino;
 $('b-esporta').onclick = () => salvaOra().then(apriEsporta);
 $('stato').onclick = apriSincronia;
+$('piede').onclick = () => salvaOra().then(apriForma);
 $('m-scrivi').onclick = () => impostaModo('scrivi');
 $('m-parole').onclick = () => salvaOra().then(() => impostaModo('parole'));
 $<HTMLInputElement>('titolo').oninput = e => { corrente().titolo = (e.target as HTMLInputElement).value; programmaSalvataggio(); };
