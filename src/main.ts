@@ -95,7 +95,7 @@ async function salvaOra() {
   const p = corrente(); if (!p) return;
   p.modificata = Date.now(); p.rev = nuovoId();
   await salva('poesie', p);
-  $('stato').textContent = soloMemoria ? 'archivio non disponibile: solo in memoria' : (sinc?.utente() ? 'salvato' : 'salvato sul dispositivo');
+  $('stato').textContent = soloMemoria ? 'archivio non disponibile: solo in memoria' : (sinc?.utente() ? 'salvato' : sinc ? 'Accedi per sincronizzare' : 'salvato sul dispositivo');
   sinc?.manda('poesie', p);
   $('piede').textContent = 'modificata il ' + data(p.modificata);
 }

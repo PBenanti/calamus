@@ -84,7 +84,7 @@ export function avvia(cfg: object, g: Ganci) {
   onAuthStateChanged(auth, u => {
     spegni.forEach(f => f()); spegni = []; uid = u?.uid ?? '';
     if (u) { spegni = [ascolta('poesie'), ascolta('frammenti')]; g.stato('collegamento…', u); }
-    else g.stato('solo su questo dispositivo', null);
+    else g.stato('Accedi per sincronizzare', null);
   });
   getRedirectResult(auth).catch(() => {});
   addEventListener('online', inSospeso);

@@ -1,5 +1,5 @@
 // Guscio dell'app disponibile fuori rete; la rete, quando c'è, aggiorna la copia.
-const C = 'calamus-v3';
+const C = 'calamus-v4';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'manifest.webmanifest']))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
