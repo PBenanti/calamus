@@ -1,0 +1,83 @@
+// Aiuto: ogni schermata di Calamus con i suoi comandi. Le immagini stanno in public/aiuto/ e si rigenerano con prove/schermate.py.
+export interface Voce { id: string; titolo: string; intro: string; comandi: [string, string][] }
+export const AIUTO: Voce[] = [
+  { id: 'pagina', titolo: 'La pagina', intro: 'Ogni pagina è una poesia. Qui si scrive, e tutto il resto parte da qui.', comandi: [
+    ['☰', 'Apre il menu: indice, miniature, modelli, manuale di poetica, aiuto, impostazioni.'],
+    ['Scritta al centro', 'Dice lo stato della sincronia; toccandola si aprono le impostazioni.'],
+    ['Taccuino', 'Gli appunti al volo e le parole ricavate da una foto.'],
+    ['Esporta', 'Testo, Word, stampa o PDF, copia di sicurezza.'],
+    ['⚙', 'Impostazioni.'],
+    ['Titolo', 'Il titolo della poesia; resta vuoto se non lo scrivi.'],
+    ['⤢', 'Schermo pieno: resta solo il testo. Si esce con × o con Esc.'],
+    ['Scrivi · Parole', 'Due modi di vedere la stessa pagina: testo libero, oppure parole come etichette.'],
+    ['Ascolta', 'Legge la poesia con la voce italiana del dispositivo; lo stesso pulsante ferma la lettura.'],
+    ['Stesure', 'Gli stati precedenti della pagina, da ripristinare.'],
+    ['Lettore', 'Il lettore critico, se hai acceso il modello linguistico.'],
+    ['Numero a margine', 'Le sillabe metriche del verso e, se rima, la lettera dello schema. Un punto «•» segna i versi con varianti; il rosso, i versi fuori dalla forma scelta.'],
+    ['Riga in fondo', 'Forma e schema delle rime; toccandola si sceglie una forma come guida.'],
+    ['‹ ›', 'Pagina precedente e successiva. Si sfoglia anche con il dito.'],
+    ['pagina … di …', 'Apre le miniature.'],
+    ['＋ pagina', 'Una pagina nuova in fondo al quaderno.'] ] },
+  { id: 'parola', titolo: 'Toccare una parola', intro: 'Toccando una parola del testo compare in alto una striscia con i suoi sinonimi e le sue rime.', comandi: [
+    ['Una parola suggerita', 'La mette nel verso al posto di quella toccata; la parola tolta resta in memoria nella scheda.'],
+    ['Scheda', 'Apre la scheda completa: alternative tue, sinonimi, rime.'],
+    ['Rimario', 'Tutte le rime, le assonanze e le consonanze.'],
+    ['×', 'Chiude la striscia. Sparisce da sola quando riprendi a scrivere.'] ] },
+  { id: 'scheda', titolo: 'La scheda di una parola', intro: 'Raccoglie le alternative che vuoi tenere in memoria mentre lavori al verso.', comandi: [
+    ['Un’alternativa', 'La prova nel verso; quella tolta prende il suo posto in scheda.'],
+    ['× accanto', 'Toglie l’alternativa dalla scheda.'],
+    ['Aggiungi', 'Tiene in memoria una parola scritta da te.'],
+    ['Sinonimi suggeriti', 'Un tocco li porta tra le alternative.'],
+    ['Rime di…', 'Apre il rimario per quella parola.'] ] },
+  { id: 'verso', titolo: 'Il foglio del verso', intro: 'Si apre toccando il numero a margine.', comandi: [
+    ['Sillabe numerate', 'La scansione; in rosso le sillabe accentate.'],
+    ['Incontri di vocali', 'Un tocco separa due vocali (dialefe) o le riunisce (sinalefe).'],
+    ['Accento delle parole', 'Tocca la sillaba giusta se l’accento è sbagliato: vale per tutto il quaderno.'],
+    ['Varianti del verso', 'Tieni da parte altre stesure dello stesso verso; toccandone una la scambi con quella nel testo.'],
+    ['Rime di…', 'Il rimario per l’ultima parola del verso.'] ] },
+  { id: 'rimario', titolo: 'Il rimario', intro: 'Rime, assonanze e consonanze per la parola cercata.', comandi: [
+    ['Campo in alto', 'Cerca le rime di qualunque altra parola.'],
+    ['Una parola', 'La tiene tra le alternative della parola di partenza.'] ] },
+  { id: 'forma', titolo: 'Forme e modelli', intro: 'Una forma scelta fa da guida: dice che cosa manca o eccede, senza impedire di scrivere.', comandi: [
+    ['Riga in fondo alla pagina', 'Apre il foglio «Forma», con l’elenco dei punti da rivedere.'],
+    ['Menu ☰ › Modelli di componimento', 'Mostra com’è costruita ogni forma, verso per verso.'],
+    ['Nuova pagina con questo modello', 'Apre una pagina con i segnaposti dei versi da scrivere.'],
+    ['Usalo in questa pagina', 'Applica il modello alla poesia aperta.'],
+    ['Verso libero', 'Toglie la guida.'] ] },
+  { id: 'traccia', titolo: 'I segnaposti', intro: 'Su una pagina con un modello, i versi che restano compaiono sotto il testo.', comandi: [
+    ['Lettera', 'La rima attesa: versi con la stessa lettera rimano tra loro.'],
+    ['Parola accanto', 'La misura attesa.'],
+    ['Scritta in maiuscoletto', 'La parte della forma: quartina, ripresa, congedo.'] ] },
+  { id: 'miniature', titolo: 'Le miniature', intro: 'Tutte le pagine a colpo d’occhio.', comandi: [
+    ['Una pagina', 'La apre.'],
+    ['Seleziona', 'Attiva la scelta multipla.'],
+    ['Tutte · Le bianche · Nessuna', 'Scorciatoie di selezione.'],
+    ['◀ Sposta · Sposta ▶', 'Con una sola pagina scelta, ne cambia la posizione.'],
+    ['Silloge…', 'Raccoglie le pagine scelte in una silloge, o le toglie.'],
+    ['Elimina', 'Chiede conferma con un secondo tocco; poi «Annulla» le riporta indietro.'],
+    ['Nomi in alto', 'Filtrano per silloge.'],
+    ['Cestino', 'Le pagine eliminate, da riprendere.'] ] },
+  { id: 'stesure', titolo: 'Le stesure', intro: 'La pagina conserva il suo stato quando riprendi a scrivere dopo una pausa.', comandi: [
+    ['Fissa la stesura attuale', 'Conserva lo stato di adesso.'],
+    ['Una stesura', 'La mostra; «Ripristina» la rimette sulla pagina e conserva quella sostituita.'],
+    ['Varianti in sospeso', 'Versi tenuti da parte il cui verso d’origine non c’è più.'] ] },
+  { id: 'taccuino', titolo: 'Il taccuino', intro: 'Per ciò che arriva quando non hai tempo di aprire una pagina.', comandi: [
+    ['Appunta', 'Salva il testo scritto nel campo.'],
+    ['Un appunto', 'Lo porta in fondo alla pagina aperta.'],
+    ['×', 'Elimina l’appunto.'],
+    ['Da una foto', 'Con il modello acceso: una visione in prosa e parole da una fotografia.'] ] },
+  { id: 'esporta', titolo: 'Esportare', intro: 'La poesia, la sua silloge o tutto il quaderno.', comandi: [
+    ['Testo', 'Un file di solo testo.'],
+    ['Word', 'Garamond, A4, una poesia per pagina.'],
+    ['Stampa o PDF', 'Apre la stampa del dispositivo, da cui si salva in PDF.'],
+    ['Copia di sicurezza', 'Tutto il quaderno in un file da reimportare.'],
+    ['Ripristina', 'Rilegge una copia di sicurezza senza toccare ciò che c’è.'] ] },
+  { id: 'impostazioni', titolo: 'Le impostazioni', intro: 'Sincronia, modello linguistico, versione.', comandi: [
+    ['Accedi con Google', 'Sincronizza il quaderno tra i tuoi dispositivi.'],
+    ['Chiave e modello', 'Accendono lettore critico e descrittore da foto; la chiave resta su questo dispositivo.'],
+    ['Spegni · Dimentica la chiave', 'Spengono il modello o cancellano la chiave.'],
+    ['Verifica aggiornamenti', 'Confronta la versione che gira con quella pubblicata; «Aggiorna ora» compare se serve.'] ] },
+  { id: 'pieno', titolo: 'Schermo pieno', intro: 'Per scrivere senza nient’altro che il testo.', comandi: [
+    ['×', 'Esce. Vale anche il tasto Esc.'],
+    ['Dito a destra o a sinistra', 'Sfoglia le pagine.'] ] },
+];

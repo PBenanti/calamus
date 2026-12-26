@@ -215,3 +215,30 @@ body.solo-testo .traccia { display: none; }
 .ritmo i { display: flex; flex-direction: column; gap: 2px; }
 .ritmo u { display: block; height: 3px; border-radius: 2px; background: #cfc8ba; text-decoration: none; font-size: 0; }
 .ritmo i:nth-child(odd) u { background: #b9b1a1; }
+
+/* Striscia della parola toccata */
+#pillola { position: fixed; top: calc(env(safe-area-inset-top, 0px) + .3rem); left: 50%; transform: translateX(-50%); width: min(calc(100vw - 1rem), 34rem); z-index: 30; background: var(--carta); border: 1px solid #d9d3c6; border-radius: .7rem;
+  box-shadow: 0 4px 16px rgba(60,50,30,.18); padding: .25rem .4rem .35rem .7rem; }
+.pl-testa { display: flex; align-items: center; gap: .1rem; font-size: 1rem; }
+.pl-testa b { font-weight: 500; font-style: italic; }
+.pl-testa button { min-height: 34px; padding: .1rem .55rem; font-size: .85rem; color: var(--tenue); }
+.pl-riga { display: flex; align-items: center; gap: .3rem; overflow-x: auto; white-space: nowrap; padding: .12rem 0; scrollbar-width: none; }
+.pl-riga::-webkit-scrollbar { display: none; }
+.pl-riga i { font-size: .68rem; font-style: normal; text-transform: uppercase; letter-spacing: .08em; color: var(--tenue); width: 3.9rem; flex: none; }
+.pl-riga span { font-size: .85rem; color: #b3ada1; font-style: italic; }
+.pl-riga button { min-height: 32px; padding: .05rem .65rem; border: 1px solid #cfd5dd; border-radius: 2rem; background: #fff; font-size: .95rem; flex: none; }
+/* Manuale e aiuto */
+.manuale { flex: 1; overflow-y: auto; font-size: 1.05rem; line-height: 1.6; padding-right: .2rem; }
+.manuale p { margin: 0 0 .8rem; } .manuale h4 { margin: 1.2rem 0 .4rem; font-size: 1.05rem; font-style: italic; font-weight: 600; }
+.manuale .es { margin: .2rem 0 1rem; padding: .5rem .9rem; border-left: 3px solid var(--segno); background: #fff; border-radius: 0 .4rem .4rem 0; font-size: 1.1rem; line-height: 1.55; }
+.manuale .es cite { display: block; font-size: .78rem; font-style: normal; color: var(--tenue); margin-top: .3rem; }
+.manuale a { color: var(--segno); }
+.tavola { width: 100%; border-collapse: collapse; font-size: .9rem; margin: .2rem 0 1rem; }
+.tavola th, .tavola td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid var(--riga); vertical-align: top; }
+.tavola th { font-weight: 500; color: var(--tenue); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+.schermata { display: block; width: min(100%, 17rem); margin: .3rem auto 1rem; border: 1px solid #d9d3c6; border-radius: .8rem; box-shadow: 0 2px 10px rgba(60,50,30,.15); }
+.comandi { margin: 0; } .comandi dt { font-weight: 600; margin-top: .6rem; } .comandi dd { margin: 0; color: #4a4741; }
+.aiuti { grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); }
+.aiuto { aspect-ratio: auto !important; padding: .3rem !important; }
+.aiuto img { width: 100%; aspect-ratio: 390 / 600; object-fit: cover; object-position: top; border-radius: 3px; background: var(--tavolo); }
+.aiuto b { font-size: .75rem !important; font-style: normal !important; white-space: normal !important; margin-top: .3rem; text-align: center; }

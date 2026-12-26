@@ -160,7 +160,12 @@ const editor = new EditorView({
       placeholder('Scrivi qui il primo verso…'),
       EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Testo della poesia' }),
       EditorView.updateListener.of(u => {
+        if (u.selectionSet && !u.docChanged && Date.now() - ultimoTocco < 900 && u.transactions.some(t => t.isUserEvent('select'))) {
+          const sel = u.state.selection.main; const t = sel.to - sel.from < 40 ? parolaAlla(sel.head) : null;
+          if (t) mostraPillola(t.riga, t.pz); else nascondiPillola();
+        }
         if (!u.docChanged || silenzio) return;
+        nascondiPillola();
         const p = corrente(), nuovo = u.state.doc.toString();
         if (Date.now() - p.modificata > 10 * 60e3) fissaStesura(p, p.modificata);   // si riprende dopo una pausa: lo stato di prima resta in cronologia
         if (p.varianti) {                                                              // un solo verso ritoccato: le sue varianti lo seguono
@@ -187,6 +192,37 @@ function fissaStesura(p: Poesia, quando = Date.now()): boolean {
   if (p.stesure.length > 40) p.stesure.splice(0, p.stesure.length - 40);
   return true;
 }
+// ---------- parola toccata nel testo: sinonimi e rime in una striscia ----------
+let ultimoTocco = 0, pillolaSu: Pezzo | null = null;
+function nascondiPillola() { if (!pillolaSu) return; pillolaSu = null; $('pillola').hidden = true; }
+function parolaAlla(pos: number): { riga: number; pz: Pezzo } | null {
+  const l = editor.state.doc.lineAt(pos), off = pos - l.from;
+  const pz = scomponi(l.text).find(x => x.parola && x.da <= off && off <= x.a && x.testo.length > 1);
+  return pz ? { riga: l.number - 1, pz } : null;
+}
+function mostraPillola(riga: number, pz: Pezzo) {
+  const p = corrente(), box = $('pillola'); pillolaSu = pz;
+  box.innerHTML = `<div class="pl-testa"><b>«${esc(pz.testo)}»</b><span class="spazio"></span><button id="pl-scheda">Scheda</button><button id="pl-rime">Rimario</button><button id="pl-chiudi" aria-label="Chiudi">×</button></div>
+    <div class="pl-riga" id="pl-sin"><i>sinonimi</i><span>…</span></div><div class="pl-riga" id="pl-rim"><i>rime</i><span>…</span></div>`;
+  box.hidden = false;
+  $('pl-chiudi').onclick = nascondiPillola;
+  $('pl-scheda').onclick = () => { nascondiPillola(); apriParola(riga, pz); };
+  $('pl-rime').onclick = () => { nascondiPillola(); apriRimario(pz.testo); };
+  const scegli = async (w: string) => {                    // la parola scelta va nel verso, quella tolta resta in scheda
+    aggiungi(p, pz.testo, w, 'app'); sostituisci(p, riga, pz, w);
+    silenzio = true; editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: p.testo } }); silenzio = false;
+    await salvaOra(); rinfrescaMargine();
+    const nuovo = scomponi(p.testo.split('\n')[riga]).find(x => x.da === pz.da); if (nuovo) mostraPillola(riga, nuovo);
+  };
+  const riempi = (id: string, nome: string, parole: string[], vuoto: string) => {
+    if (pillolaSu !== pz) return; const e = document.getElementById(id); if (!e) return;
+    e.innerHTML = `<i>${nome}</i>` + (parole.length ? parole.map(w => `<button data-w="${esc(w)}">${esc(w)}</button>`).join('') : `<span>${vuoto}</span>`);
+    e.querySelectorAll<HTMLElement>('[data-w]').forEach(b => b.onclick = () => scegli(b.dataset.w!));
+  };
+  caricaSinonimi().then(d => riempi('pl-sin', 'sinonimi', (cercaSinonimi(d, pz.testo)?.voci ?? []).slice(0, 14), 'nessuno nel dizionario')).catch(() => riempi('pl-sin', 'sinonimi', [], 'serve la rete la prima volta'));
+  caricaRimario().then(r => riempi('pl-rim', 'rime', (r.get(analizza(pz.testo, lessico).rima) ?? '').split(' ').filter(w => w && w !== pz.testo.toLocaleLowerCase('it')).slice(0, 16), 'nessuna')).catch(() => riempi('pl-rim', 'rime', [], 'serve la rete la prima volta'));
+}
+
 function programmaSalvataggio() {
   $('stato').textContent = 'scrivo…';
   clearTimeout(timer);
@@ -533,24 +569,6 @@ function apriDescrittore() {
   $('i-foto').onchange = tratta; $('i-foto2').onchange = tratta;
 }
 
-function apriGuida() {
-  const v = (t: string, d: string) => `<h3>${t}</h3><p class="nota">${d}</p>`;
-  apriFoglio(`<h2>Guida</h2>
-    ${v('Scrivere', 'Ogni pagina è una poesia. Si sfoglia con le frecce in basso o con il dito; «＋ pagina» ne apre una nuova. «Scrivi» è il testo libero, «Parole» lo mostra come etichette da toccare. Il segno ⤢ in alto a destra della pagina lascia sullo schermo solo il testo; × o il tasto Esc riportano tutto.')}
-    ${v('Taccuino', 'Per i versi al volo: si appuntano e poi si portano in fondo alla pagina aperta con un tocco.')}
-    ${v('Parole', 'Toccando una parola si apre la sua scheda: alternative scritte da te, sinonimi suggeriti, rime. Toccare un’alternativa la prova nel verso; la parola tolta resta in scheda.')}
-    ${v('Misura', 'A margine di ogni verso c’è il numero delle sillabe metriche e, se il verso rima, la lettera dello schema. Toccando il numero si vedono sillabe e accenti, si separano o riuniscono le vocali che si incontrano, si corregge l’accento di una parola e si tengono da parte altre stesure del verso (segnate da un punto).')}
-    ${v('Modelli', 'Dal menu ☰, «Modelli di componimento» mostra com’è costruita ogni forma e apre una pagina già impostata: sotto il testo compaiono i segnaposti dei versi che restano, con rima e misura attese.')}
-    ${v('Forma', 'La riga in fondo alla pagina mostra lo schema delle rime. Toccandola si sceglie una forma chiusa come guida: i versi che non la rispettano hanno la misura in rosso.')}
-    ${v('Stesure', 'La pagina conserva il suo stato quando riprendi a scrivere dopo una pausa. Da «Stesure» si torna a uno stato precedente.')}
-    ${v('Pagine e sillogi', 'Toccando «pagina … di …» si aprono le miniature: lì si selezionano più pagine per eliminarle, spostarle o raccoglierle in una silloge. Le pagine eliminate stanno nel cestino.')}
-    ${v('Esportare', '«Esporta» dà la poesia, la silloge o il quaderno in testo, in Word o in stampa (da cui il PDF), e la copia di sicurezza completa.')}
-    ${v('Sincronia', 'La scritta in alto al centro dice lo stato e apre accesso e impostazioni. Fuori rete si scrive lo stesso: le modifiche partono quando l’app torna in primo piano con la rete.')}
-    ${v('Lettore e foto', 'Sono le sole funzioni che usano un modello linguistico e sono spente finché non le accendi dalle impostazioni. «Lettore» commenta la poesia senza riscriverla; dal taccuino, «Da una foto» ricava parole e una visione in prosa.')}
-    <div class="fila"><button class="bordo" id="indietro">Indietro</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
-  $('indietro').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
-}
-
 // ---------- stesure ----------
 const ora = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 function apriStesure() {
@@ -653,11 +671,49 @@ function apriMenu() {
     <li><button id="mn-indice"><span>Indice</span><small>l’elenco delle pagine, con la ricerca</small></button></li>
     <li><button id="mn-mini"><span>Miniature</span><small>tutte le pagine a colpo d’occhio; sillogi, spostamenti, cestino</small></button></li>
     <li><button id="mn-modelli"><span>Modelli di componimento</span><small>sonetto, ballata, terzine…: come sono costruiti, e una pagina già impostata</small></button></li>
-    <li><button id="mn-guida"><span>Guida</span></button></li>
+    <li><button id="mn-poetica"><span>Manuale di poetica</span><small>il verso, le misure, la rima, le forme, il verso libero, le figure, il lavoro di scrittura</small></button></li>
+    <li><button id="mn-aiuto"><span>Aiuto</span><small>ogni schermata con i suoi comandi</small></button></li>
     <li><button id="mn-imp"><span>Impostazioni</span><small>sincronia, modello linguistico, versione e aggiornamenti</small></button></li></ul>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   $('mn-indice').onclick = apriIndice; $('mn-mini').onclick = () => apriMiniature(); $('mn-modelli').onclick = () => apriModelli();
-  $('mn-guida').onclick = apriGuida; $('mn-imp').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
+  $('mn-poetica').onclick = () => apriPoetica(); $('mn-aiuto').onclick = () => apriAiuto(); $('mn-imp').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
+}
+async function apriPoetica(id?: string) {
+  const { CAPITOLI } = await import('./poetica'); const c = CAPITOLI.find(x => x.id === id);
+  if (!c) {
+    apriFoglio(`<div class="testata"><h2>Manuale di poetica</h2></div>
+      <p class="nota">Come è fatto un verso, come si misura, come si lega agli altri, e come si lavora a una poesia.</p>
+      <ul class="elenco" style="flex:1;overflow-y:auto">${CAPITOLI.map((x, i) => `<li><button data-c="${x.id}"><span>${i + 1}. ${esc(x.titolo)}</span><small>${esc(x.sommario)}</small></button></li>`).join('')}</ul>
+      <div class="fila fissa"><button class="bordo" id="indietro">Indietro</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
+    $('foglio').classList.add('alto');
+    $('foglio').querySelectorAll<HTMLElement>('[data-c]').forEach(b => b.onclick = () => apriPoetica(b.dataset.c));
+    $('indietro').onclick = apriMenu; $('chiudi').onclick = chiudiFoglio; return;
+  }
+  const i = CAPITOLI.indexOf(c), succ = CAPITOLI[i + 1];
+  apriFoglio(`<div class="testata"><h2>${esc(c.titolo)}</h2></div><div class="manuale">${c.html}</div>
+    <div class="fila fissa"><button class="bordo" id="indietro">Indice</button>${succ ? `<button class="pieno" id="succ">${esc(succ.titolo)} ›</button>` : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('foglio').classList.add('alto');
+  $('foglio').querySelectorAll<HTMLElement>('[data-modello]').forEach(b => b.onclick = () => apriModelli(b.dataset.modello));
+  $('indietro').onclick = () => apriPoetica(); if (succ) $('succ').onclick = () => apriPoetica(succ.id); $('chiudi').onclick = chiudiFoglio;
+}
+async function apriAiuto(id?: string) {
+  const { AIUTO } = await import('./aiuto'); const v = AIUTO.find(x => x.id === id);
+  if (!v) {
+    apriFoglio(`<div class="testata"><h2>Aiuto</h2></div>
+      <p class="nota">Ogni schermata di Calamus, con i suoi comandi.</p>
+      <div class="griglia aiuti">${AIUTO.map(x => `<button class="mini aiuto" data-a="${x.id}"><img src="aiuto/${x.id}.jpg" alt="" loading="lazy"><b>${esc(x.titolo)}</b></button>`).join('')}</div>
+      <div class="fila fissa"><button class="bordo" id="indietro">Indietro</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
+    $('foglio').classList.add('alto');
+    $('foglio').querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.onclick = () => apriAiuto(b.dataset.a));
+    $('indietro').onclick = apriMenu; $('chiudi').onclick = chiudiFoglio; return;
+  }
+  const i = AIUTO.indexOf(v), succ = AIUTO[i + 1];
+  apriFoglio(`<div class="testata"><h2>${esc(v.titolo)}</h2></div>
+    <div class="manuale"><p>${esc(v.intro)}</p><img class="schermata" src="aiuto/${v.id}.jpg" alt="Schermata: ${esc(v.titolo)}" loading="lazy">
+      <dl class="comandi">${v.comandi.map(([c, d]) => `<dt>${esc(c)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></div>
+    <div class="fila fissa"><button class="bordo" id="indietro">Indice</button>${succ ? `<button class="pieno" id="succ">${esc(succ.titolo)} ›</button>` : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('foglio').classList.add('alto');
+  $('indietro').onclick = () => apriAiuto(); if (succ) $('succ').onclick = () => apriAiuto(succ.id); $('chiudi').onclick = chiudiFoglio;
 }
 function apriModelli(id?: string) {
   const f = FORME.find(x => x.id === id);
@@ -834,11 +890,11 @@ function apriSincronia() {
     <p class="nota" id="v-esito" aria-live="polite"></p>
     <div class="fila" style="margin:0 0 .4rem"><button class="bordo" id="v-verifica">Verifica aggiornamenti</button><button class="pieno" id="v-aggiorna" hidden>Aggiorna ora</button></div>
     <h3>Informazioni</h3>
-    <div class="fila" style="margin:0 0 .4rem"><button class="bordo" id="apri-guida">Guida</button></div>
+    <div class="fila" style="margin:0 0 .4rem"><button class="bordo" id="apri-guida">Aiuto</button></div>
     <p class="nota">Calamus, quaderno di poesia. Ideato da Paolo Benanti. Uso personale e amatoriale; è vietato ogni uso commerciale. Per la licenza: info@paolobenanti.com</p>
     <p class="nota">Lessico degli accenti e rimario derivano da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, laboratorio CLLE-ERSS di Tolosa) e da WikiPron, entrambi tratti dal Wikizionario. GLAFF-IT è distribuito con licenza Creative Commons BY-SA 3.0, e così i dati che ne derivano. I sinonimi vengono da MultiWordNet (FBK, CC BY 3.0) e ItalWordNet (CNR, ODC-BY), tramite Open Multilingual Wordnet.</p>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
-  $('apri-guida').onclick = apriGuida;
+  $('apri-guida').onclick = () => apriAiuto();
   const esitoVersione = (e: 'pari' | 'nuova' | 'ignota') => {
     const quando = versioneInRete ? new Date(versioneInRete.data).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
     $('v-esito').textContent = e === 'pari' ? 'Stai usando la versione più recente.' : e === 'nuova' ? `C’è una versione più recente, del ${quando}.` : 'Non riesco a verificare: serve la rete.';
@@ -893,6 +949,7 @@ function soloTesto(si: boolean) {
   else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   editor.requestMeasure();
 }
+editor.dom.addEventListener('pointerdown', () => { ultimoTocco = Date.now(); }, true);
 $('b-pieno').onclick = () => soloTesto(!document.body.classList.contains('solo-testo'));
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('foglio').hidden && document.body.classList.contains('solo-testo')) soloTesto(false); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('solo-testo')) soloTesto(false); });

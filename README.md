@@ -42,3 +42,13 @@ Ogni push su `main` pubblica su Firebase Hosting.
 ## Licenza
 
 Uso personale e amatoriale; vietato ogni uso commerciale. Vedi `LICENSE`.
+
+## Aiuto e manuale
+
+Il menu ☰ apre l'**Aiuto** (ogni schermata con i suoi comandi, `src/aiuto.ts`) e il **Manuale di poetica** (`src/poetica.ts`). Entrambi sono caricati solo quando si aprono.
+Le schermate dell'aiuto stanno in `public/aiuto/` e si rigenerano, dopo ogni modifica dell'interfaccia, con:
+
+    npm run build && npx vite preview --port 4173 &
+    python3 prove/schermate.py
+
+Lo stesso script controlla la striscia dei sinonimi e delle rime che compare toccando una parola del testo.
