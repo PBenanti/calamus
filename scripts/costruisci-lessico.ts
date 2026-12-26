@@ -1,6 +1,6 @@
 // Costruisce public/lessico.json: le sole parole per cui le regole di metrica.ts sbagliano.
 // Fonti: GLAFF-IT (Calderone, Pascoli, Sajous, Hathout; CLLE-ERSS, Tolosa) e, per le parole che vi mancano,
-// le pronunce di WikiPron. Entrambe derivano dal Wikizionario e ne seguono la licenza Creative Commons.
+// le pronunce di WikiPron. Entrambe derivano dal Wikizionario; GLAFF-IT è sotto CC BY-SA 3.0 e il file prodotto resta sotto la stessa licenza.
 // Uso: node scripts/costruisci-lessico.ts --glaff GLAFFIT.txt --wikipron ita_latn_broad.tsv
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ruoli, accentoPerRegola } from '../src/metrica.ts';

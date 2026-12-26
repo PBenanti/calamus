@@ -13,4 +13,5 @@ Le librerie di terze parti incluse restano soggette alle rispettive licenze.
 Fa eccezione il file public/lessico.json, che non è coperto dalle condizioni qui sopra:
 deriva da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, CLLE-ERSS, Università
 di Tolosa) e da WikiPron, a loro volta tratti dal Wikizionario, e resta distribuito con la
-licenza Creative Commons delle sue fonti.
+licenza Creative Commons Attribuzione - Condividi allo stesso modo 3.0 (CC BY-SA 3.0,
+http://creativecommons.org/licenses/by-sa/3.0/), la stessa di GLAFF-IT e del Wikizionario.
