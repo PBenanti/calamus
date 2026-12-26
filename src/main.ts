@@ -1,3 +1,4 @@
+import '@fontsource/eb-garamond/400.css'; import '@fontsource/eb-garamond/400-italic.css'; import '@fontsource/eb-garamond/500.css'; import '@fontsource/eb-garamond/500-italic.css'; import '@fontsource/eb-garamond/600.css'; import '@fontsource/eb-garamond/600-italic.css';
 import './stile.css';
 import { EditorView, keymap, placeholder, gutter, GutterMarker, Decoration, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { EditorState, Annotation, RangeSetBuilder, StateField, type Text } from '@codemirror/state';
@@ -110,6 +111,34 @@ const colori = ViewPlugin.fromClass(class {
     return b.finish();
   }
 }, { decorations: v => v.decorations });
+// Silenzio: le righe fuori dalla strofa del cursore arretrano
+const altrove = Decoration.line({ class: 'altrove' });
+const strofa = ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
+  constructor(v: EditorView) { this.decorations = this.calcola(v); }
+  update(u: ViewUpdate) { this.decorations = this.calcola(u.view); }
+  calcola(v: EditorView) {
+    const b = new RangeSetBuilder<Decoration>(); if (!document.body.classList.contains('solo-testo')) return b.finish();
+    const d = v.state.doc, qui = d.lineAt(v.state.selection.main.head).number; let da = qui, a = qui;
+    if (d.line(qui).text.trim()) { while (da > 1 && d.line(da - 1).text.trim()) da--; while (a < d.lines && d.line(a + 1).text.trim()) a++; }
+    for (let n = 1; n <= d.lines; n++) if (n < da || n > a) b.add(d.line(n).from, d.line(n).from, altrove);
+    return b.finish();
+  }
+}, { decorations: v => v.decorations });
+
+// ---------- aspetto: tema, righe, livello di analisi ----------
+const pref = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem('calamus-' + k); localStorage.setItem('calamus-' + k, v); } catch {} return null; };
+const LUCI = ['Solo testo', 'Misure', 'Misure e rime'];
+let luce = Math.min(2, Math.max(0, +(pref('luce') ?? 2))), tacere = 0;
+function applicaAspetto() {
+  const tema = pref('tema') ?? 'auto'; if (tema === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = tema;
+  document.body.classList.toggle('righe', pref('righe') === 'si');
+  [0, 1, 2].forEach(i => document.body.classList.toggle('luce-' + i, i === luce));
+  const b = document.getElementById('b-luce'); if (b) b.textContent = LUCI[luce];
+  const scuro = tema === 'scuro' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scuro ? '#0c0d10' : '#e8e1d3');
+}
+function staScrivendo() { document.body.classList.add('scrivendo'); clearTimeout(tacere); tacere = window.setTimeout(() => document.body.classList.remove('scrivendo'), 2000); }
 
 // ---------- traccia del modello: i versi che restano da scrivere, come segnaposti sotto il testo ----------
 function htmlGruppi(gruppi: Gruppo[], staccoIniziale = false): string {
@@ -156,7 +185,7 @@ const editor = new EditorView({
   state: EditorState.create({
     doc: '',
     extensions: [
-      margine, colori, traccia, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
+      margine, colori, strofa, traccia, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
       placeholder('Scrivi qui il primo verso…'),
       EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Testo della poesia' }),
       EditorView.updateListener.of(u => {
@@ -165,7 +194,7 @@ const editor = new EditorView({
           if (t) mostraPillola(t.riga, t.pz); else nascondiPillola();
         }
         if (!u.docChanged || silenzio) return;
-        nascondiPillola();
+        nascondiPillola(); staScrivendo();
         const p = corrente(), nuovo = u.state.doc.toString();
         if (Date.now() - p.modificata > 10 * 60e3) fissaStesura(p, p.modificata);   // si riprende dopo una pausa: lo stato di prima resta in cronologia
         if (p.varianti) {                                                              // un solo verso ritoccato: le sue varianti lo seguono
@@ -874,7 +903,11 @@ function apriEsporta() {
 
 function apriSincronia() {
   const u = sinc?.utente();
+  const tema = pref('tema') ?? 'auto', righe = pref('righe') === 'si';
   apriFoglio(`<h2>Impostazioni</h2>
+    <h3>Aspetto</h3>
+    <div class="scelte" id="a-tema">${[['auto', 'Come il dispositivo'], ['chiaro', 'Chiaro'], ['scuro', 'Scuro']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${tema === k}">${n}</button>`).join('')}</div>
+    <div class="scelte" id="a-righe"><button data-r="no" aria-pressed="${!righe}">Foglio bianco</button><button data-r="si" aria-pressed="${righe}">Foglio a righe</button></div>
     <h3>Sincronia</h3>
     <p class="nota">${!sinc ? 'La sincronia non è ancora configurata: i testi restano su questo dispositivo.'
       : u ? `Collegato come ${esc(u.email ?? '')}. Stato: ${esc(statoSinc)}.` : 'Non collegato: i testi restano su questo dispositivo.'}</p>
@@ -892,9 +925,11 @@ function apriSincronia() {
     <h3>Informazioni</h3>
     <div class="fila" style="margin:0 0 .4rem"><button class="bordo" id="apri-guida">Aiuto</button></div>
     <p class="nota">Calamus, quaderno di poesia. Ideato da Paolo Benanti. Uso personale e amatoriale; è vietato ogni uso commerciale. Per la licenza: info@paolobenanti.com</p>
-    <p class="nota">Lessico degli accenti e rimario derivano da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, laboratorio CLLE-ERSS di Tolosa) e da WikiPron, entrambi tratti dal Wikizionario. GLAFF-IT è distribuito con licenza Creative Commons BY-SA 3.0, e così i dati che ne derivano. I sinonimi vengono da MultiWordNet (FBK, CC BY 3.0) e ItalWordNet (CNR, ODC-BY), tramite Open Multilingual Wordnet.</p>
+    <p class="nota">Lessico degli accenti e rimario derivano da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, laboratorio CLLE-ERSS di Tolosa) e da WikiPron, entrambi tratti dal Wikizionario. GLAFF-IT è distribuito con licenza Creative Commons BY-SA 3.0, e così i dati che ne derivano. I sinonimi vengono da MultiWordNet (FBK, CC BY 3.0) e ItalWordNet (CNR, ODC-BY), tramite Open Multilingual Wordnet. Il carattere è EB Garamond di Georg Duffner e Octavio Pardo, con licenza SIL Open Font 1.1.</p>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   $('apri-guida').onclick = () => apriAiuto();
+  $('a-tema').querySelectorAll<HTMLElement>('button').forEach(b => b.onclick = () => { pref('tema', b.dataset.t!); applicaAspetto(); apriSincronia(); });
+  $('a-righe').querySelectorAll<HTMLElement>('button').forEach(b => b.onclick = () => { pref('righe', b.dataset.r!); applicaAspetto(); apriSincronia(); });
   const esitoVersione = (e: 'pari' | 'nuova' | 'ignota') => {
     const quando = versioneInRete ? new Date(versioneInRete.data).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
     $('v-esito').textContent = e === 'pari' ? 'Stai usando la versione più recente.' : e === 'nuova' ? `C’è una versione più recente, del ${quando}.` : 'Non riesco a verificare: serve la rete.';
@@ -947,9 +982,11 @@ function soloTesto(si: boolean) {
   const b = $('b-pieno'); b.textContent = si ? '×' : '⤢'; b.setAttribute('aria-label', si ? 'Esci dallo schermo pieno' : 'Schermo pieno');
   if (si) { if (modo !== 'scrivi') impostaModo('scrivi'); document.documentElement.requestFullscreen?.().catch(() => {}); editor.focus(); }
   else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-  editor.requestMeasure();
+  editor.dispatch({}); editor.requestMeasure();
 }
 editor.dom.addEventListener('pointerdown', () => { ultimoTocco = Date.now(); }, true);
+applicaAspetto(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applicaAspetto);
+$('b-luce').onclick = () => { luce = (luce + 1) % 3; pref('luce', String(luce)); applicaAspetto(); };
 $('b-pieno').onclick = () => soloTesto(!document.body.classList.contains('solo-testo'));
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('foglio').hidden && document.body.classList.contains('solo-testo')) soloTesto(false); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('solo-testo')) soloTesto(false); });

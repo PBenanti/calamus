@@ -13,7 +13,8 @@ export const AIUTO: Voce[] = [
     ['Ascolta', 'Legge la poesia con la voce italiana del dispositivo; lo stesso pulsante ferma la lettura.'],
     ['Stesure', 'Gli stati precedenti della pagina, da ripristinare.'],
     ['Lettore', 'Il lettore critico, se hai acceso il modello linguistico.'],
-    ['Numero a margine', 'Le sillabe metriche del verso e, se rima, la lettera dello schema. Un punto «•» segna i versi con varianti; il rosso, i versi fuori dalla forma scelta.'],
+    ['Numero a margine', 'Le sillabe metriche del verso e, se rima, la lettera dello schema; le parole in rima hanno una sottolineatura dello stesso colore. Un punto «•» segna i versi con varianti; il rosso, i versi fuori dalla forma scelta.'],
+    ['Solo testo · Misure · Misure e rime', 'In basso a sinistra: sceglie che cosa mostrare accanto al testo. Mentre scrivi tutto tace, e torna dopo due secondi di pausa.'],
     ['Riga in fondo', 'Forma e schema delle rime; toccandola si sceglie una forma come guida.'],
     ['‹ ›', 'Pagina precedente e successiva. Si sfoglia anche con il dito.'],
     ['pagina … di …', 'Apre le miniature.'],
@@ -72,12 +73,14 @@ export const AIUTO: Voce[] = [
     ['Stampa o PDF', 'Apre la stampa del dispositivo, da cui si salva in PDF.'],
     ['Copia di sicurezza', 'Tutto il quaderno in un file da reimportare.'],
     ['Ripristina', 'Rilegge una copia di sicurezza senza toccare ciò che c’è.'] ] },
-  { id: 'impostazioni', titolo: 'Le impostazioni', intro: 'Sincronia, modello linguistico, versione.', comandi: [
+  { id: 'impostazioni', titolo: 'Le impostazioni', intro: 'Aspetto, sincronia, modello linguistico, versione.', comandi: [
+    ['Come il dispositivo · Chiaro · Scuro', 'Il tema della pagina.'],
+    ['Foglio bianco · Foglio a righe', 'Le righe del quaderno, per chi le preferisce.'],
     ['Accedi con Google', 'Sincronizza il quaderno tra i tuoi dispositivi.'],
     ['Chiave e modello', 'Accendono lettore critico e descrittore da foto; la chiave resta su questo dispositivo.'],
     ['Spegni · Dimentica la chiave', 'Spengono il modello o cancellano la chiave.'],
     ['Verifica aggiornamenti', 'Confronta la versione che gira con quella pubblicata; «Aggiorna ora» compare se serve.'] ] },
-  { id: 'pieno', titolo: 'Schermo pieno', intro: 'Per scrivere senza nient’altro che il testo.', comandi: [
+  { id: 'pieno', titolo: 'Schermo pieno', intro: 'Per scrivere senza nient’altro che il testo: la strofa in cui stai lavorando resta in piena luce, le altre arretrano.', comandi: [
     ['×', 'Esce. Vale anche il tasto Esc.'],
     ['Dito a destra o a sinistra', 'Sfoglia le pagine.'] ] },
 ];

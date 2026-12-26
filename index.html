@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f3efe6">
+<meta name="theme-color" content="#e8e1d3">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("calamus-tema");if(t)document.documentElement.dataset.tema=t}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Calamus">
 <link rel="manifest" href="manifest.webmanifest">
@@ -36,7 +38,7 @@
         </div>
         <div id="editor"></div>
         <div id="parole" hidden></div>
-        <footer id="piede" role="button" tabindex="0" aria-label="Forma e schema della poesia"></footer>
+        <div class="sotto"><button id="b-luce" aria-label="Che cosa mostrare accanto al testo"></button><footer id="piede" role="button" tabindex="0" aria-label="Forma e schema della poesia"></footer></div>
       </article>
     </div>
   </main>

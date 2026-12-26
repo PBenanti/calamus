@@ -52,3 +52,7 @@ Le schermate dell'aiuto stanno in `public/aiuto/` e si rigenerano, dopo ogni mod
     python3 prove/schermate.py
 
 Lo stesso script controlla la striscia dei sinonimi e delle rime che compare toccando una parola del testo.
+
+## Aspetto
+
+Il testo è in EB Garamond (SIL Open Font License 1.1), incluso nell'app tramite `@fontsource/eb-garamond`. Il tema segue il dispositivo o si fissa da Impostazioni (chiaro, scuro); le righe del quaderno sono un'opzione. Il comando in basso a sinistra della pagina sceglie che cosa mostrare accanto al testo (solo testo, misure, misure e rime); mentre si scrive l'analisi tace e torna dopo due secondi. Nello schermo pieno la strofa del cursore resta in luce e le altre arretrano. Queste preferenze restano sul dispositivo e non si sincronizzano.
