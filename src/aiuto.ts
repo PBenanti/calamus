@@ -1,25 +1,27 @@
 // Aiuto: ogni schermata di Calamus con i suoi comandi. Le immagini stanno in public/aiuto/ e si rigenerano con prove/schermate.py.
 export interface Voce { id: string; titolo: string; intro: string; comandi: [string, string][] }
 export const AIUTO: Voce[] = [
-  { id: 'pagina', titolo: 'La pagina', intro: 'Ogni pagina è una poesia. Qui si scrive, e tutto il resto parte da qui.', comandi: [
-    ['☰', 'Apre il menu: indice, miniature, modelli, manuale di poetica, aiuto, impostazioni.'],
-    ['Scritta al centro', 'Dice lo stato della sincronia; toccandola si aprono le impostazioni.'],
-    ['Taccuino', 'Gli appunti al volo e le parole ricavate da una foto.'],
-    ['Esporta', 'Testo, Word, stampa o PDF, copia di sicurezza.'],
-    ['⚙', 'Impostazioni.'],
+  { id: 'pagina', titolo: 'La pagina', intro: 'Ogni pagina è una poesia. Qui si scrive; i comandi stanno nella barra in basso, che si fa da parte mentre scrivi e torna dopo due secondi.', comandi: [
     ['Titolo', 'Il titolo della poesia; resta vuoto se non lo scrivi.'],
-    ['⤢', 'Schermo pieno: resta solo il testo. Si esce con × o con Esc.'],
-    ['Scrivi · Parole', 'Due modi di vedere la stessa pagina: testo libero, oppure parole come etichette.'],
-    ['Ascolta', 'Legge la poesia con la voce italiana del dispositivo; lo stesso pulsante ferma la lettura.'],
-    ['Stesure', 'Gli stati precedenti della pagina, da ripristinare.'],
-    ['Lettore', 'Il lettore critico, se hai acceso il modello linguistico.'],
-    ['Numero a margine', 'Le sillabe metriche del verso e, se rima, la lettera dello schema; le parole in rima hanno una sottolineatura dello stesso colore. Un punto «•» segna i versi con varianti; il rosso, i versi fuori dalla forma scelta.'],
-    ['Solo testo · Misure · Misure e rime', 'In basso a sinistra: sceglie che cosa mostrare accanto al testo. Mentre scrivi tutto tace, e torna dopo due secondi di pausa.'],
-    ['Riga in fondo', 'Forma e schema delle rime; toccandola si sceglie una forma come guida.'],
-    ['‹ ›', 'Pagina precedente e successiva. Si sfoglia anche con il dito.'],
-    ['pagina … di …', 'Apre le miniature.'],
-    ['＋ pagina', 'Una pagina nuova in fondo al quaderno.'] ] },
-  { id: 'parola', titolo: 'Toccare una parola', intro: 'Toccando una parola del testo compare in alto una striscia con i suoi sinonimi e le sue rime.', comandi: [
+    ['Quattro frecce in alto a destra', 'Schermo pieno: resta solo il testo, con la strofa in cui lavori in piena luce. Si esce con × o con Esc.'],
+    ['Numero a margine', 'Le sillabe metriche del verso e, se rima, la lettera dello schema; le parole in rima hanno una sottolineatura dello stesso colore. Un punto «•» segna i versi con varianti; il rosso, i versi fuori dalla forma scelta. Toccandolo si apre il foglio del verso.'],
+    ['Solo testo · Misure · Misure e rime', 'In basso a sinistra della pagina: sceglie che cosa mostrare accanto al testo.'],
+    ['Riga in basso a destra', 'Forma e schema delle rime; toccandola si sceglie una forma come guida.'],
+    ['Pagine', 'Le miniature di tutte le pagine; accanto, la pagina in cui sei.'],
+    ['Parole', 'Mostra le parole come etichette da toccare; un secondo tocco torna al testo.'],
+    ['Nuova', 'Una pagina nuova in fondo al quaderno.'],
+    ['Strumenti', 'Ascolto, stesure, forma, modelli, taccuino, lettore critico.'],
+    ['Altro', 'Indice, esportazione, manuale di poetica, aiuto, impostazioni.'],
+    ['Dito a destra o a sinistra', 'Sfoglia le pagine. Con il mouse compaiono due frecce ai lati della barra.'],
+    ['Pagina vuota', 'Propone tre modi di cominciare: da un modello, da un appunto, dall’aiuto.'] ] },
+  { id: 'strumenti', titolo: 'Strumenti', intro: 'Ciò che serve mentre si lavora a una poesia.', comandi: [
+    ['Ascolta', 'Legge la poesia con la voce italiana del dispositivo; la stessa voce la ferma.'],
+    ['Stesure', 'Gli stati precedenti della pagina.'],
+    ['Forma di questa pagina', 'Sceglie una forma come guida.'],
+    ['Modelli di componimento', 'Come è costruita ogni forma, e una pagina già impostata.'],
+    ['Taccuino', 'Appunti al volo e parole da una fotografia.'],
+    ['Lettore critico', 'Una lettura della poesia, se hai acceso il modello linguistico.'] ] },
+  { id: 'parola', titolo: 'Toccare una parola', intro: 'Toccando una parola del testo compare una striscia con i suoi sinonimi e le sue rime: sopra la tastiera sul telefono, accanto alla parola su schermo largo.', comandi: [
     ['Una parola suggerita', 'La mette nel verso al posto di quella toccata; la parola tolta resta in memoria nella scheda.'],
     ['Scheda', 'Apre la scheda completa: alternative tue, sinonimi, rime.'],
     ['Rimario', 'Tutte le rime, le assonanze e le consonanze.'],
@@ -41,7 +43,7 @@ export const AIUTO: Voce[] = [
     ['Una parola', 'La tiene tra le alternative della parola di partenza.'] ] },
   { id: 'forma', titolo: 'Forme e modelli', intro: 'Una forma scelta fa da guida: dice che cosa manca o eccede, senza impedire di scrivere.', comandi: [
     ['Riga in fondo alla pagina', 'Apre il foglio «Forma», con l’elenco dei punti da rivedere.'],
-    ['Menu ☰ › Modelli di componimento', 'Mostra com’è costruita ogni forma, verso per verso.'],
+    ['Strumenti › Modelli di componimento', 'Mostra com’è costruita ogni forma, verso per verso.'],
     ['Nuova pagina con questo modello', 'Apre una pagina con i segnaposti dei versi da scrivere.'],
     ['Usalo in questa pagina', 'Applica il modello alla poesia aperta.'],
     ['Verso libero', 'Toglie la guida.'] ] },
@@ -71,6 +73,7 @@ export const AIUTO: Voce[] = [
     ['Testo', 'Un file di solo testo.'],
     ['Word', 'Garamond, A4, una poesia per pagina.'],
     ['Stampa o PDF', 'Apre la stampa del dispositivo, da cui si salva in PDF.'],
+    ['Immagine da condividere', 'La poesia come cartolina in Garamond.'],
     ['Copia di sicurezza', 'Tutto il quaderno in un file da reimportare.'],
     ['Ripristina', 'Rilegge una copia di sicurezza senza toccare ciò che c’è.'] ] },
   { id: 'impostazioni', titolo: 'Le impostazioni', intro: 'Aspetto, sincronia, modello linguistico, versione.', comandi: [

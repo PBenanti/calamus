@@ -15,7 +15,7 @@
 </head>
 <body>
 <div id="app">
-  <header class="barra">
+  <header class="barra vecchia">
     <button id="b-indice" aria-label="Menu">☰</button>
     <button id="stato" aria-live="polite" aria-label="Stato e sincronia"></button>
     <button id="b-taccuino">Taccuino</button>
@@ -25,7 +25,7 @@
   <main id="scena">
     <div id="libro">
       <article id="pagina" aria-label="Pagina del quaderno">
-        <button id="b-pieno" aria-label="Schermo pieno">⤢</button>
+        <button id="b-pieno" aria-label="Schermo pieno"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
         <div id="pillola" hidden aria-live="polite"></div>
         <input id="titolo" type="text" placeholder="Titolo" autocomplete="off" aria-label="Titolo della poesia">
         <div class="modi" role="tablist">
@@ -38,15 +38,20 @@
         </div>
         <div id="editor"></div>
         <div id="parole" hidden></div>
+        <div id="inviti" hidden><button id="in-modello">Parti da un modello</button><button id="in-appunto">Riprendi un appunto</button><button id="in-aiuto">Come funziona Calamus</button></div>
         <div class="sotto"><button id="b-luce" aria-label="Che cosa mostrare accanto al testo"></button><footer id="piede" role="button" tabindex="0" aria-label="Forma e schema della poesia"></footer></div>
       </article>
     </div>
   </main>
   <nav class="barra giu">
-    <button id="b-prec" aria-label="Pagina precedente">‹</button>
-    <button id="conta" aria-label="Miniature delle pagine"></button>
-    <button id="b-nuova" aria-label="Nuova pagina">＋ pagina</button>
-    <button id="b-succ" aria-label="Pagina successiva">›</button>
+    <button id="b-prec" class="freccia" aria-label="Pagina precedente">‹</button>
+    <button id="n-pagine" class="voce"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7h11v13H8z"/><path d="M5 17V4h10"/></svg><span>Pagine <small id="n-conta"></small></span></button>
+    <button id="n-parole" class="voce" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V5h7l9 9-7 7z"/><circle cx="8.5" cy="9.5" r="1"/></svg><span>Parole</span></button>
+    <button id="b-nuova" class="voce" aria-label="Nuova pagina"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nuova</span></button>
+    <button id="n-strumenti" class="voce"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l4 9-4 9-4-9z"/><path d="M12 12v9"/></svg><span>Strumenti</span></button>
+    <button id="n-altro" class="voce"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/></svg><span>Altro</span></button>
+    <button id="b-succ" class="freccia" aria-label="Pagina successiva">›</button>
+    <button id="conta" hidden></button>
   </nav>
   <div id="velo" hidden></div>
   <section id="foglio" hidden role="dialog" aria-modal="true"></section>

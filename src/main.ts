@@ -211,6 +211,9 @@ const editor = new EditorView({
 
 function aggiornaPiede() {
   const p = corrente(); if (!p) return;
+  $('inviti').hidden = !!(p.testo.trim() || p.titolo.trim() || p.forma) || modo !== 'scrivi';
+  const m = /(\d+) di (\d+)/.exec($('conta').textContent ?? ''); $('n-conta').textContent = m ? `${m[1]}/${m[2]}` : '';
+  $('n-parole').setAttribute('aria-pressed', String(modo === 'parole'));
   const r = riepilogo(p.testo); const f = FORME.find(x => x.id === p.forma); const e = esitoForma();
   const schema = r.includes('·') ? r.split(' · ').pop()! : /^[A-Zx ]+$/.test(r) ? r : '';
   $('piede').textContent = (f && e ? `${f.nome}: ${e.sintesi}${schema ? ' · ' + schema : ''}` : r || 'forma libera') + ' — ' + data(p.modificata);
@@ -229,11 +232,22 @@ function parolaAlla(pos: number): { riga: number; pz: Pezzo } | null {
   const pz = scomponi(l.text).find(x => x.parola && x.da <= off && off <= x.a && x.testo.length > 1);
   return pz ? { riga: l.number - 1, pz } : null;
 }
+let pillolaPos = 0;
+function posaPillola() {
+  const box = $('pillola'), st = box.style, vv = window.visualViewport; if (box.hidden) return;
+  st.top = st.bottom = st.left = st.transform = st.width = '';
+  if (matchMedia('(min-width: 900px) and (pointer: fine)').matches) {
+    const c = editor.coordsAtPos(pillolaPos); if (!c) return; const w = Math.min(416, innerWidth - 16);
+    st.width = w + 'px'; st.transform = 'none'; st.left = Math.max(8, Math.min(c.left - 24, innerWidth - w - 8)) + 'px';
+    if (c.bottom + 140 < innerHeight) st.top = (c.bottom + 8) + 'px'; else { st.top = 'auto'; st.bottom = (innerHeight - c.top + 8) + 'px'; }
+  } else { const tastiera = vv ? innerHeight - vv.height - vv.offsetTop : 0; if (tastiera > 120) { st.top = 'auto'; st.bottom = (tastiera + 6) + 'px'; } }
+}
+window.visualViewport?.addEventListener('resize', posaPillola); addEventListener('resize', posaPillola);
 function mostraPillola(riga: number, pz: Pezzo) {
-  const p = corrente(), box = $('pillola'); pillolaSu = pz;
+  const p = corrente(), box = $('pillola'); pillolaSu = pz; pillolaPos = editor.state.doc.line(riga + 1).from + pz.da;
   box.innerHTML = `<div class="pl-testa"><b>«${esc(pz.testo)}»</b><span class="spazio"></span><button id="pl-scheda">Scheda</button><button id="pl-rime">Rimario</button><button id="pl-chiudi" aria-label="Chiudi">×</button></div>
     <div class="pl-riga" id="pl-sin"><i>sinonimi</i><span>…</span></div><div class="pl-riga" id="pl-rim"><i>rime</i><span>…</span></div>`;
-  box.hidden = false;
+  box.hidden = false; posaPillola();
   $('pl-chiudi').onclick = nascondiPillola;
   $('pl-scheda').onclick = () => { nascondiPillola(); apriParola(riga, pz); };
   $('pl-rime').onclick = () => { nascondiPillola(); apriRimario(pz.testo); };
@@ -698,14 +712,43 @@ function apriMiniature(selezione = false, scelte = new Set<string>(), filtro = '
 function apriMenu() {
   apriFoglio(`<h2>Calamus</h2><ul class="elenco">
     <li><button id="mn-indice"><span>Indice</span><small>l’elenco delle pagine, con la ricerca</small></button></li>
-    <li><button id="mn-mini"><span>Miniature</span><small>tutte le pagine a colpo d’occhio; sillogi, spostamenti, cestino</small></button></li>
-    <li><button id="mn-modelli"><span>Modelli di componimento</span><small>sonetto, ballata, terzine…: come sono costruiti, e una pagina già impostata</small></button></li>
+    <li><button id="mn-esporta"><span>Esporta</span><small>testo, Word, stampa o PDF, immagine, copia di sicurezza</small></button></li>
     <li><button id="mn-poetica"><span>Manuale di poetica</span><small>il verso, le misure, la rima, le forme, il verso libero, le figure, il lavoro di scrittura</small></button></li>
     <li><button id="mn-aiuto"><span>Aiuto</span><small>ogni schermata con i suoi comandi</small></button></li>
-    <li><button id="mn-imp"><span>Impostazioni</span><small>sincronia, modello linguistico, versione e aggiornamenti</small></button></li></ul>
+    <li><button id="mn-imp"><span>Impostazioni</span><small>aspetto, sincronia, modello linguistico, versione</small></button></li></ul>
+    <p class="nota">${esc($('stato').textContent ?? '')}</p>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
-  $('mn-indice').onclick = apriIndice; $('mn-mini').onclick = () => apriMiniature(); $('mn-modelli').onclick = () => apriModelli();
+  $('mn-indice').onclick = apriIndice; $('mn-esporta').onclick = () => $('b-esporta').click();
   $('mn-poetica').onclick = () => apriPoetica(); $('mn-aiuto').onclick = () => apriAiuto(); $('mn-imp').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
+}
+function apriStrumenti() {
+  apriFoglio(`<h2>Strumenti</h2><ul class="elenco">
+    <li><button id="st-ascolta"><span>${staLeggendo() ? 'Ferma la lettura' : 'Ascolta'}</span><small>la poesia letta dalla voce del dispositivo</small></button></li>
+    <li><button id="st-stesure"><span>Stesure</span><small>gli stati precedenti della pagina, da ripristinare</small></button></li>
+    <li><button id="st-forma"><span>Forma di questa pagina</span><small>scegli una forma come guida e vedi che cosa manca</small></button></li>
+    <li><button id="st-modelli"><span>Modelli di componimento</span><small>sonetto, ballata, terzine…: come sono costruiti, e una pagina già impostata</small></button></li>
+    <li><button id="st-taccuino"><span>Taccuino</span><small>appunti al volo e parole da una fotografia</small></button></li>
+    <li><button id="st-lettore"><span>Lettore critico</span><small>una lettura della poesia, se il modello linguistico è acceso</small></button></li></ul>
+    <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('st-ascolta').onclick = () => { chiudiFoglio(); $('m-ascolta').click(); };
+  $('st-stesure').onclick = () => $('m-stesure').click(); $('st-lettore').onclick = () => $('m-lettore').click();
+  $('st-forma').onclick = () => apriForma(); $('st-modelli').onclick = () => apriModelli(); $('st-taccuino').onclick = () => $('b-taccuino').click();
+  $('chiudi').onclick = chiudiFoglio;
+}
+// la poesia come immagine: una cartolina in Garamond, sempre su carta chiara
+async function cartolina(p: Poesia): Promise<Blob> {
+  await Promise.all(['400 40px "EB Garamond"', 'italic 500 40px "EB Garamond"'].map(f => document.fonts.load(f)));
+  const L = 1080, M = 120, righe = p.testo.replace(/\s+$/, '').split('\n'); const c = document.createElement('canvas'), g = c.getContext('2d')!;
+  let corpo = 50; const larga = () => Math.max(...righe.map(r => g.measureText(r).width));
+  for (; corpo > 26; corpo -= 2) { g.font = `400 ${corpo}px "EB Garamond"`; if (larga() <= L - 2 * M) break; }
+  const passo = corpo * 1.55, titolo = p.titolo.trim(), alto = (titolo ? corpo * 2.6 : 0) + righe.length * passo;
+  c.width = L; c.height = Math.max(1350, Math.ceil(alto + 2 * M + 90));
+  g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#1c1b1a'; g.textBaseline = 'alphabetic';
+  let y = Math.max(M, (c.height - 90 - alto) / 2) + corpo;
+  if (titolo) { g.font = `italic 500 ${Math.round(corpo * 1.3)}px "EB Garamond"`; g.fillText(titolo, M, y, L - 2 * M); y += corpo * 2.6; }
+  g.font = `400 ${corpo}px "EB Garamond"`; righe.forEach(r => { g.fillText(r, M, y, L - 2 * M); y += passo; });
+  g.fillStyle = '#8a2b2b'; g.beginPath(); g.arc(L / 2, c.height - 80, 7, 0, 7); g.fill();
+  return new Promise(ok => c.toBlob(b => ok(b!), 'image/png'));
 }
 async function apriPoetica(id?: string) {
   const { CAPITOLI } = await import('./poetica'); const c = CAPITOLI.find(x => x.id === id);
@@ -869,11 +912,13 @@ function apriEsporta() {
       <div class="fila tre"><button class="bordo" data-e="${x.id}:txt">Testo</button><button class="bordo" data-e="${x.id}:docx">Word</button><button class="bordo" data-e="${x.id}:pdf">Stampa o PDF</button></div>`).join('')}
     <p class="nota">Il file Word è in Garamond, A4, una poesia per pagina. Per il PDF scegli «Stampa», poi il salvataggio in PDF del dispositivo.</p>
     <h3>Altro</h3><ul class="elenco">
+    <li><button id="e-img"><span>Immagine da condividere</span><small>questa poesia come cartolina, in Garamond</small></button></li>
     <li><button id="e-copia"><span>Copia questa poesia negli appunti</span></button></li>
     <li><button id="e-json"><span>Copia di sicurezza</span><small>poesie con alternative, varianti e stesure, appunti e accenti corretti: da reimportare</small></button></li>
     <li><button id="e-imp"><span>Ripristina da una copia di sicurezza</span></button></li></ul>
     <input type="file" id="i-imp" accept="application/json,.json" hidden>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('e-img').onclick = async () => { if (èVuota(p)) { avvisa('Non c’è ancora nulla da esportare.'); return; } await consegna(insiemi[0].file + '.png', await cartolina(p), 'image/png'); };
   $('foglio').querySelectorAll<HTMLElement>('[data-e]').forEach(b => b.onclick = async () => {
     const [id, formato] = b.dataset.e!.split(':'); const x = insiemi.find(y => y.id === id)!;
     if (!x.brani.length) { avvisa('Non c’è ancora nulla da esportare.'); return; }
@@ -966,6 +1011,9 @@ function avvisa(testo: string, azione?: { etichetta: string; fai: () => void }) 
 $('b-prec').onclick = () => vai(qui - 1);
 $('b-succ').onclick = () => qui === poesie.length - 1 ? aggiungiPagina() : vai(qui + 1);
 $('b-nuova').onclick = () => aggiungiPagina();
+$('n-pagine').onclick = () => $('conta').click(); $('n-strumenti').onclick = () => salvaOra().then(apriStrumenti); $('n-altro').onclick = () => $('b-indice').click();
+$('n-parole').onclick = () => { impostaModo(modo === 'parole' ? 'scrivi' : 'parole'); aggiornaPiede(); };
+$('in-modello').onclick = () => apriModelli(); $('in-appunto').onclick = () => $('b-taccuino').click(); $('in-aiuto').onclick = () => apriAiuto();
 $('b-indice').onclick = () => salvaOra().then(apriMenu);
 $('b-imp').onclick = () => salvaOra().then(apriSincronia);
 $('b-taccuino').onclick = apriTaccuino;
@@ -979,7 +1027,7 @@ $('m-stesure').onclick = () => salvaOra().then(apriStesure);
 // schermo pieno: resta solo il testo
 function soloTesto(si: boolean) {
   document.body.classList.toggle('solo-testo', si);
-  const b = $('b-pieno'); b.textContent = si ? '×' : '⤢'; b.setAttribute('aria-label', si ? 'Esci dallo schermo pieno' : 'Schermo pieno');
+  const b = $('b-pieno'); b.innerHTML = si ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>'; b.setAttribute('aria-label', si ? 'Esci dallo schermo pieno' : 'Schermo pieno');
   if (si) { if (modo !== 'scrivi') impostaModo('scrivi'); document.documentElement.requestFullscreen?.().catch(() => {}); editor.focus(); }
   else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   editor.dispatch({}); editor.requestMeasure();

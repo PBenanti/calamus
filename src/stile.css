@@ -273,3 +273,28 @@ body.solo-testo .cm-misura { opacity: .7; }
 .barra #b-taccuino, .barra #b-esporta { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; }
 .scelte { display: flex; gap: .4rem; margin: .2rem 0 .7rem; } .scelte button { flex: 1; border: 1px solid var(--bordo); min-height: 40px; padding: .2rem .4rem; font-size: .95rem; }
 .scelte button[aria-pressed="true"] { background: var(--inchiostro); color: var(--carta); border-color: var(--inchiostro); }
+
+/* Barra unica dei comandi */
+.barra.vecchia, .modi { display: none !important; }
+#app { padding-top: calc(env(safe-area-inset-top) + .4rem); }
+.giu { justify-content: space-around; padding: .1rem .3rem .2rem; transition: opacity .4s; }
+body.scrivendo .giu { opacity: 0; pointer-events: none; }
+.voce { display: flex; flex-direction: column; align-items: center; gap: .05rem; min-width: 60px; padding: .25rem .3rem; font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue) !important; }
+.voce svg { color: var(--inchiostro); } .voce small { font-size: .62rem; letter-spacing: 0; font-variant-numeric: lining-nums; }
+.voce[aria-pressed="true"], .voce[aria-pressed="true"] svg { color: var(--segno) !important; }
+#b-pieno svg { width: 20px; height: 20px; }
+.freccia { display: none; }
+@media (hover: hover) and (pointer: fine) { .freccia { display: block; } }
+#titolo { margin-bottom: .7rem; }
+/* Pagina vuota: tre modi di cominciare */
+#inviti { position: absolute; left: 3.4rem; right: 1.2rem; top: 9.5rem; display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; z-index: 2; }
+#inviti[hidden] { display: none; }
+#inviti button { min-height: 38px; padding: .2rem 0; font-style: italic; color: var(--tenue); text-decoration: underline dotted; text-underline-offset: 4px; }
+body.solo-testo #inviti, body.scrivendo #inviti { display: none; }
+/* Schermo largo: i fogli si aprono a lato, senza coprire i versi */
+@media (min-width: 1000px) {
+  #foglio, #foglio.alto { left: auto; right: 0; top: 0; bottom: 0; width: 27rem; max-height: none; height: auto; border-radius: 1rem 0 0 1rem; box-shadow: -6px 0 24px var(--ombra); }
+  #velo { background: transparent; pointer-events: none; }
+  #scena, .giu { transition: margin-right .25s; }
+  body:has(#foglio:not([hidden])) #scena, body:has(#foglio:not([hidden])) .giu { margin-right: 27rem; }
+}
