@@ -10,8 +10,10 @@ scritto dell'autore: info@paolobenanti.com
 Il software è fornito «così com'è», senza garanzie di alcun tipo.
 Le librerie di terze parti incluse restano soggette alle rispettive licenze.
 
-Fa eccezione il file public/lessico.json, che non è coperto dalle condizioni qui sopra:
-deriva da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, CLLE-ERSS, Università
-di Tolosa) e da WikiPron, a loro volta tratti dal Wikizionario, e resta distribuito con la
+Fanno eccezione i file di dati in public/ (lessico.json, rimario.txt, sinonimi.json), che non sono coperti dalle condizioni qui sopra.
+Lessico e rimario derivano da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, CLLE-ERSS, Università
+di Tolosa) e da WikiPron, a loro volta tratti dal Wikizionario, e restano distribuiti con la
 licenza Creative Commons Attribuzione - Condividi allo stesso modo 3.0 (CC BY-SA 3.0,
 http://creativecommons.org/licenses/by-sa/3.0/), la stessa di GLAFF-IT e del Wikizionario.
+Il file sinonimi.json deriva da MultiWordNet (Fondazione Bruno Kessler, CC BY 3.0) e da ItalWordNet
+(ILC-CNR, Open Data Commons Attribution), nella distribuzione di Open Multilingual Wordnet.

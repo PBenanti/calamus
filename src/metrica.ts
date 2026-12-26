@@ -105,7 +105,7 @@ export function accentoPerRegola(parola: string, r: string): { daFine: number; c
   return { daFine: 2, certo: n < 3 || !/(?:[aoi]no|ol[oaie]|il[ei]|in[ei]|er[oaie]|ic[oaie]|id[oaie]|it[oaie]|im[oaie]|ul[oaie])$/.test(w) };
 }
 
-export interface Parola { testo: string; sill: string[]; tonica: number; certo: boolean; nuclei: number; iatoFinale: boolean }
+export interface Parola { testo: string; sill: string[]; tonica: number; certo: boolean; nuclei: number; iatoFinale: boolean; rima: string }
 
 export function analizza(parola: string, lessico?: Lessico): Parola {
   const v = lessico?.(min(parola));
@@ -117,7 +117,12 @@ export function analizza(parola: string, lessico?: Lessico): Parola {
   const tonica = Math.max(0, sill.length - daFine);
   // vocale tonica seguita da vocale finale (mio, idea, avea): dentro il verso vale una sillaba, in fine verso due
   const iatoFinale = nuclei >= 2 && daFine === 2 && èVoc(min(sill[sill.length - 2]).slice(-1)) && èVoc(min(sill[sill.length - 1])[0]);
-  return { testo: parola, sill, tonica, certo: !!v?.daFine || reg.certo, nuclei, iatoFinale };
+  // la rima: dalla vocale tonica alla fine, senza distinguere accenti grafici né vocali aperte e chiuse
+  const lettere = [...min(parola)]; const dove: number[] = []; let k = 0;
+  lettere.forEach((c, i) => { if (èVoc(c)) { if (r[k] === 'N') dove.push(i); k++; } });
+  const da = dove[Math.max(0, dove.length - daFine)] ?? 0;
+  const rima = lettere.slice(da).join('').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return { testo: parola, sill, tonica, certo: !!v?.daFine || reg.certo, nuclei, iatoFinale, rima };
 }
 
 const ATONE = new Set('il lo la i gli le l un di a da in con su per tra fra e ed o od ma se che mi ti ci vi si ne li del al dal nel sul col dei ai dai nei sui coi non dell nell all sull dall coll quell un una uno della dello delle degli nella nello nelle negli alla allo alle agli dalla dallo dalle dagli sulla sullo sulle sugli'.split(' '));
@@ -172,4 +177,14 @@ export function scandisci(verso: string, lessico?: Lessico, dialefi: number[] = 
     ictus: out.flatMap((x, i) => x.tonica && i <= tonicaUltima ? [i + 1] : []),
     giunture, incerta: !ultima.certo && ultima.nuclei > 2,
   };
+}
+
+/** Vocali e consonanti di una chiave di rima, per assonanza e consonanza. */
+export const vocaliDi = (rima: string) => rima.replace(/[^aeiou]/g, '');
+export const consonantiDi = (rima: string) => rima.replace(/[aeiou]/g, '-').replace(/-+/g, '-');
+
+/** Ultima parola del verso che abbia almeno una vocale. */
+export function ultimaParola(verso: string): string | null {
+  const p = [...verso.matchAll(/[\p{L}\p{M}]+/gu)].map(m => m[0]).filter(w => /[aeiouàèéìíòóùú]/i.test(w));
+  return p.length ? p[p.length - 1] : null;
 }

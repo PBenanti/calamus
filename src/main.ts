@@ -1,7 +1,7 @@
 import './stile.css';
-import { EditorView, keymap, placeholder, gutter, GutterMarker } from '@codemirror/view';
-import { EditorState, Annotation } from '@codemirror/state';
-import { scandisci, analizza, type Lessico } from './metrica';
+import { EditorView, keymap, placeholder, gutter, GutterMarker, Decoration, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { EditorState, Annotation, RangeSetBuilder } from '@codemirror/state';
+import { scandisci, analizza, ultimaParola, vocaliDi, consonantiDi, type Lessico } from './metrica';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { tutti, salva, nuovoId, soloMemoria, SCHEMA, type Poesia, type Frammento } from './db';
 import { config } from './firebase-config';
@@ -48,8 +48,56 @@ async function fissaAccento(parola: string, daFine: number) {
   await salva('frammenti', f); sinc?.manda('frammenti', f); leggiPersonale(); rinfrescaMargine();
 }
 const Aggiorna = Annotation.define<boolean>();
-function rinfrescaMargine() { editor.dispatch({ annotations: Aggiorna.of(true) }); }
+function rinfrescaMargine() { giro++; editor.dispatch({ annotations: Aggiorna.of(true) }); aggiornaPiede(); }
 const misuraDi = (verso: string) => scandisci(verso, lessico, corrente()?.metrica?.[verso.trim()]);
+// ---------- rime ----------
+interface RigaSchema { lettera: string; colore: number; da: number; a: number; misura: number; incerta: boolean; rima: string }
+let memoSchema = { testo: '\u0000', giro: -1, righe: [] as (RigaSchema | null)[] }; let giro = 0;
+function schemaDi(testo: string): (RigaSchema | null)[] {
+  if (memoSchema.testo === testo && memoSchema.giro === giro) return memoSchema.righe;
+  const versi = testo.split('\n'); const conta = new Map<string, number>();
+  const grezze = versi.map(v => {
+    const u = v.trim() ? ultimaParola(v) : null; if (!u) return null;
+    const s = misuraDi(v); const rima = analizza(u, lessico).rima; conta.set(rima, (conta.get(rima) ?? 0) + 1);
+    const da = v.lastIndexOf(u); return { rima, da, a: da + u.length, misura: s.misura, incerta: s.incerta };
+  });
+  const lettere = new Map<string, number>();
+  const righe = grezze.map(g => {
+    if (!g) return null;
+    if ((conta.get(g.rima) ?? 0) < 2) return { ...g, lettera: 'x', colore: -1 };
+    if (!lettere.has(g.rima)) lettere.set(g.rima, lettere.size);
+    const n = lettere.get(g.rima)!; return { ...g, lettera: 'ABCDEFGHIJKLMNOPQRSTUVWYZ'[n % 25], colore: n };
+  });
+  memoSchema = { testo, giro, righe }; return righe;
+}
+/** Schema per strofe (ABBA ABBA CDC DCD) e, se riconoscibile, nome della forma. */
+function riepilogo(testo: string): string {
+  const righe = schemaDi(testo); const strofe: RigaSchema[][] = [[]];
+  for (const r of righe) { if (r) strofe[strofe.length - 1].push(r); else if (strofe[strofe.length - 1].length) strofe.push([]); }
+  const piene = strofe.filter(x => x.length); if (!piene.length) return '';
+  const tutti = piene.flat(), n = piene.map(x => x.length).join('+'), misure = [...new Set(tutti.map(x => x.misura))];
+  const tutte11 = misure.length === 1 && misure[0] === 11;
+  let forma = '';
+  if (tutte11 && n === '4+4+3+3') forma = 'sonetto';
+  else if (tutte11 && n === '8' && tutti.map(x => x.lettera).join('') === 'ABABABCC') forma = 'ottava';
+  else if (tutte11 && tutti.length >= 6 && piene.every(x => x.length === 3)) forma = 'terzine';
+  else if (n === '3' && tutti.map(x => x.misura).join('-') === '5-7-5') forma = 'haiku';
+  else if (tutte11 && piene.length > 1 && piene.every(x => x.length === 4)) forma = 'quartine di endecasillabi';
+  else if (misure.length === 1 && tutti.length > 2) forma = `${tutti.length} versi di ${misure[0]} sillabe`;
+  const schema = tutti.some(x => x.colore >= 0) ? piene.map(x => x.map(y => y.lettera).join('')).join(' ') : '';
+  return [forma, schema].filter(Boolean).join(' · ');
+}
+const colori = ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
+  constructor(v: EditorView) { this.decorations = this.calcola(v); }
+  update(u: ViewUpdate) { if (u.docChanged || u.transactions.some(t => t.annotation(Aggiorna))) this.decorations = this.calcola(u.view); }
+  calcola(v: EditorView) {
+    const b = new RangeSetBuilder<Decoration>(); const testo = v.state.doc.toString(); const righe = schemaDi(testo); let pos = 0;
+    testo.split('\n').forEach((t, i) => { const r = righe[i]; if (r && r.colore >= 0) b.add(pos + r.da, pos + r.a, Decoration.mark({ class: 'rima rima-' + (r.colore % 8) })); pos += t.length + 1; });
+    return b.finish();
+  }
+}, { decorations: v => v.decorations });
+
 class Misura extends GutterMarker {
   constructor(readonly t: string) { super(); }
   eq(o: Misura) { return o.t === this.t; }
@@ -58,10 +106,8 @@ class Misura extends GutterMarker {
 const margine = gutter({
   class: 'cm-misura',
   lineMarker(view, riga) {
-    const testo = view.state.doc.lineAt(riga.from).text;
-    if (!testo.trim()) return null;
-    const s = misuraDi(testo);
-    return s.misura ? new Misura(s.misura + (s.incerta ? '?' : '')) : null;
+    const r = schemaDi(view.state.doc.toString())[view.state.doc.lineAt(riga.from).number - 1];
+    return r?.misura ? new Misura(r.misura + (r.incerta ? '?' : '') + (r.colore >= 0 ? ' ' + r.lettera : '')) : null;
   },
   lineMarkerChange: u => u.docChanged || u.transactions.some(t => t.annotation(Aggiorna)),
   domEventHandlers: { mousedown(view, riga) { apriScansione(view.state.doc.lineAt(riga.from).number - 1); return true; } },
@@ -73,18 +119,23 @@ const editor = new EditorView({
   state: EditorState.create({
     doc: '',
     extensions: [
-      margine, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
+      margine, colori, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
       placeholder('Scrivi qui il primo verso…'),
       EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Testo della poesia' }),
       EditorView.updateListener.of(u => {
         if (!u.docChanged || silenzio) return;
         corrente().testo = u.state.doc.toString();
-        programmaSalvataggio();
+        programmaSalvataggio(); aggiornaPiede();
       }),
     ],
   }),
 });
 
+function aggiornaPiede() {
+  const p = corrente(); if (!p) return;
+  const r = riepilogo(p.testo);
+  $('piede').textContent = (r ? r + ' — ' : '') + 'modificata il ' + data(p.modificata);
+}
 function programmaSalvataggio() {
   $('stato').textContent = 'scrivo…';
   clearTimeout(timer);
@@ -97,7 +148,7 @@ async function salvaOra() {
   await salva('poesie', p);
   $('stato').textContent = soloMemoria ? 'archivio non disponibile: solo in memoria' : (sinc?.utente() ? 'salvato' : sinc ? 'Accedi per sincronizzare' : 'salvato sul dispositivo');
   sinc?.manda('poesie', p);
-  $('piede').textContent = 'modificata il ' + data(p.modificata);
+  aggiornaPiede();
 }
 addEventListener('visibilitychange', () => { if (document.hidden) salvaOra(); });
 addEventListener('pagehide', () => { salvaOra(); });
@@ -115,7 +166,7 @@ function mostra() {
   silenzio = false;
   $<HTMLInputElement>('titolo').value = p.titolo;
   $('conta').textContent = `pagina ${qui + 1} di ${poesie.length}`;
-  $('piede').textContent = 'modificata il ' + data(p.modificata);
+  aggiornaPiede();
   $<HTMLButtonElement>('b-prec').disabled = qui === 0;
   $('b-succ').setAttribute('aria-label', qui === poesie.length - 1 ? 'Nuova pagina' : 'Pagina successiva');
   impostaModo(modo);
@@ -189,6 +240,45 @@ function chiudiFoglio() { $('foglio').hidden = true; $('velo').hidden = true; if
 $('velo').onclick = chiudiFoglio;
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('foglio').hidden) chiudiFoglio(); });
 
+// ---------- rimario e sinonimi: scaricati alla prima richiesta ----------
+let rimario: Map<string, string> | null = null, sinonimi: Record<string, string> | null = null;
+async function caricaRimario() {
+  if (!rimario) { const t = await (await fetch('rimario.txt')).text(); rimario = new Map(t.split('\n').map(r => { const i = r.indexOf(':'); return [r.slice(0, i), r.slice(i + 1)] as [string, string]; })); }
+  return rimario;
+}
+async function caricaSinonimi() { if (!sinonimi) sinonimi = await (await fetch('sinonimi.json')).json(); return sinonimi!; }
+/** Sinonimi della parola o, se è una forma flessa, della sua forma base più probabile. */
+function cercaSinonimi(d: Record<string, string>, parola: string): { base: string; voci: string[] } | null {
+  const w = parola.toLocaleLowerCase('it');
+  const prove = [w, w.replace(/he$/, 'a'), w.replace(/hi$/, 'o'), w.replace(/i$/, 'o'), w.replace(/i$/, 'e'), w.replace(/e$/, 'a'), w.replace(/a$/, 'o'), w.replace(/i$/, 'a')];
+  for (const b of prove) if (d[b]) return { base: b, voci: d[b].split(' ') };
+  return null;
+}
+
+async function apriRimario(origine: string, cerca = origine, indietro?: () => void) {
+  apriFoglio('<h2>Rimario</h2><p class="nota">Apro il rimario…</p>');
+  let r: Map<string, string>;
+  try { r = await caricaRimario(); } catch { apriFoglio('<h2>Rimario</h2><p class="nota">Il rimario si scarica alla prima apertura: serve la rete, poi resta sul dispositivo.</p><div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>'); $('chiudi').onclick = chiudiFoglio; return; }
+  const chiave = analizza(cerca, lessico).rima, p = corrente();
+  const perfette = (r.get(chiave) ?? '').split(' ').filter(w => w && w !== cerca.toLocaleLowerCase('it'));
+  const affini = (uguale: (k: string) => boolean) => { const out: string[] = []; for (const [k, v] of r) if (k !== chiave && uguale(k)) out.push(...v.split(' ').slice(0, 6)); return out.slice(0, 60); };
+  const ass = affini(k => k.length > 1 && vocaliDi(k) === vocaliDi(chiave) && k.length === chiave.length);
+  const cons = affini(k => k.length > 1 && consonantiDi(k) === consonantiDi(chiave) && /[^aeiou]/.test(k));
+  const giàIn = new Set(scheda(p, origine)?.opzioni.map(o => o.testo) ?? []);
+  const elenco = (v: string[], max: number) => v.length ? `<div class="alternative rimario">${v.slice(0, max).map(w => `<span><button data-r="${esc(w)}"${giàIn.has(w) ? ' disabled' : ''}>${esc(w)}</button></span>`).join('')}</div>${v.length > max ? `<p class="nota">e altre ${v.length - max}</p>` : ''}` : '<p class="nota">Nessuna.</p>';
+  apriFoglio(`<h2>Rime in «‑${esc(chiave)}»</h2>
+    <form class="fila" id="f-rim" style="margin:0 0 .4rem"><input id="i-rim" value="${esc(cerca)}" autocapitalize="none" autocomplete="off" enterkeyhint="search" aria-label="Parola da rimare"><button class="bordo">Cerca</button></form>
+    <p class="nota">Tocca una parola per tenerla tra le alternative di «${esc(origine)}».</p>
+    <h3>Rime</h3>${elenco(perfette, 120)}
+    <h3>Assonanze</h3>${elenco(ass, 60)}
+    <h3>Consonanze</h3>${elenco(cons, 60)}
+    <div class="fila">${indietro ? '<button class="bordo" id="indietro">Indietro</button>' : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $<HTMLFormElement>('f-rim').onsubmit = e => { e.preventDefault(); const v = $<HTMLInputElement>('i-rim').value.trim(); if (v) apriRimario(origine, v, indietro); };
+  $('foglio').querySelectorAll<HTMLButtonElement>('[data-r]').forEach(b => b.onclick = async () => { aggiungi(p, origine, b.dataset.r!, 'app'); b.disabled = true; await salvaOra(); });
+  if (indietro) $('indietro').onclick = indietro;
+  $('chiudi').onclick = chiudiFoglio;
+}
+
 function htmlAlternative(parola: string) {
   const s = scheda(corrente(), parola);
   if (!s?.opzioni.length) return '<p class="nota">Ancora nessuna alternativa per questa parola.</p>';
@@ -203,8 +293,17 @@ function apriParola(riga: number, pz: Pezzo) {
     <h3>Alternative tenute in memoria</h3><div id="alt">${htmlAlternative(pz.testo)}</div>
     <p class="nota">Tocca un'alternativa per provarla nel verso: la parola tolta resta qui, pronta a tornare.</p>
     <form class="fila" id="f-alt"><input id="i-alt" placeholder="Aggiungi una parola tua" autocapitalize="none" autocomplete="off" enterkeyhint="done"><button class="pieno">Aggiungi</button></form>
-    <h3>Suggerite</h3><p class="nota">I sinonimi proposti dall'app arrivano con il dizionario, nella tappa 3.</p>
-    <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+    <h3>Sinonimi suggeriti</h3><div id="sin"><p class="nota">Cerco…</p></div>
+    <div class="fila"><button class="bordo" id="b-rime">Rime di «${esc(pz.testo)}»</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('b-rime').onclick = () => apriRimario(pz.testo, pz.testo, () => apriParola(riga, pz));
+  caricaSinonimi().then(d => {
+    const box = document.getElementById('sin'); if (!box) return;
+    const t = cercaSinonimi(d, pz.testo); const già = new Set(scheda(p, pz.testo)?.opzioni.map(o => o.testo) ?? []);
+    if (!t) { box.innerHTML = '<p class="nota">Nessun sinonimo nel dizionario per questa parola.</p>'; return; }
+    box.innerHTML = (t.base !== pz.testo.toLocaleLowerCase('it') ? `<p class="nota">Da «${esc(t.base)}»; la forma va accordata al verso.</p>` : '') +
+      `<div class="alternative rimario">${t.voci.map(w => `<span><button data-s="${esc(w)}"${già.has(w) ? ' disabled' : ''}>${esc(w)}</button></span>`).join('')}</div>`;
+    box.querySelectorAll<HTMLButtonElement>('[data-s]').forEach(b => b.onclick = async () => { aggiungi(p, pz.testo, b.dataset.s!, 'app'); b.disabled = true; await salvaOra(); ridisegna(); });
+  }).catch(() => { const box = document.getElementById('sin'); if (box) box.innerHTML = '<p class="nota">I sinonimi si scaricano alla prima apertura: serve la rete, poi restano sul dispositivo.</p>'; });
   const ridisegna = () => { $('alt').innerHTML = htmlAlternative(pz.testo); lega(); };
   const lega = () => {
     $('alt').querySelectorAll<HTMLElement>('[data-usa]').forEach(b => b.onclick = async () => {
@@ -250,7 +349,8 @@ function apriScansione(riga: number) {
       `<li><button data-g="${g.n}"><span>${esc(g.tra)}</span><small>${g.sinalefe ? 'sinalefe: una sillaba' : 'dialefe: due sillabe'} · tocca per cambiare</small></button></li>`).join('')}</ul>` : ''}
     ${parole.length ? `<h3>Accento delle parole</h3><p class="nota">Tocca la sillaba su cui cade l’accento: la correzione vale per tutto il quaderno.</p>
       <div class="accenti">${parole.map(a => `<span>${a.sill.map((t, i) => `<button class="${i === a.tonica ? 'tonica' : ''}" data-p="${esc(a.testo)}" data-d="${a.sill.length - i}">${esc(t)}</button>`).join('')}</span>`).join('')}</div>` : ''}
-    <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+    <div class="fila">${ultimaParola(verso) ? `<button class="bordo" id="b-rime">Rime di «${esc(ultimaParola(verso)!)}»</button>` : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
+  if (ultimaParola(verso)) $('b-rime').onclick = () => apriRimario(ultimaParola(verso)!, ultimaParola(verso)!, () => apriScansione(riga));
   $('foglio').querySelectorAll<HTMLElement>('[data-g]').forEach(b => b.onclick = async () => {
     const n = +b.dataset.g!; p.metrica ??= {}; const d = new Set(p.metrica[chiave] ?? []);
     const g = s.giunture[n]; if (g.sinalefe) d.add(n); else d.delete(n);
@@ -369,7 +469,7 @@ function apriSincronia() {
     ${sinc ? `<div class="fila"><button class="pieno" id="s-acc">${u ? 'Esci' : 'Accedi con Google'}</button></div>` : ''}
     <h3>Informazioni</h3>
     <p class="nota">Calamus, quaderno di poesia. Ideato da Paolo Benanti. Uso personale e amatoriale; è vietato ogni uso commerciale. Per la licenza: info@paolobenanti.com</p>
-    <p class="nota">Il lessico degli accenti deriva da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, laboratorio CLLE-ERSS di Tolosa) e da WikiPron, entrambi tratti dal Wikizionario. GLAFF-IT è distribuito con licenza Creative Commons BY-SA 3.0, e così il lessico che ne deriva.</p>
+    <p class="nota">Lessico degli accenti e rimario derivano da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, laboratorio CLLE-ERSS di Tolosa) e da WikiPron, entrambi tratti dal Wikizionario. GLAFF-IT è distribuito con licenza Creative Commons BY-SA 3.0, e così i dati che ne derivano. I sinonimi vengono da MultiWordNet (FBK, CC BY 3.0) e ItalWordNet (CNR, ODC-BY), tramite Open Multilingual Wordnet.</p>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   if (sinc) $('s-acc').onclick = async () => {
     try { if (u) await sinc!.esci(); else await sinc!.accedi(); chiudiFoglio(); }

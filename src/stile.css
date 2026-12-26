@@ -112,3 +112,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--segno); out
 .accenti button { min-height: 40px; padding: .2rem .55rem; border-radius: 0; }
 .accenti button + button { border-left: 1px solid var(--riga); }
 .accenti .tonica { background: var(--segno); color: #fff; }
+
+/* Rime: stesso colore per le parole che rimano */
+.rima { font-weight: 600; }
+.rima-0 { color: #8a2b2b; } .rima-1 { color: #1f5f8b; } .rima-2 { color: #2e7d4f; } .rima-3 { color: #8a5a00; }
+.rima-4 { color: #6a3d9a; } .rima-5 { color: #b0457a; } .rima-6 { color: #00796b; } .rima-7 { color: #5d4037; }
+.cm-misura { width: 2.9rem; }
+.rimario span button:disabled { color: var(--segno); opacity: 1; }
+.rimario span button:disabled::after { content: " ✓"; }
+#piede { text-align: left; }

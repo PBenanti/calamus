@@ -6,9 +6,10 @@ I testi restano sul dispositivo e, dopo l'accesso, si sincronizzano con Firestor
 
 ## Stato
 
-Tappa 2 di 5. Fatti: quaderno, taccuino, parole-etichetta, indice, esportazione, sincronia;
-misura del verso a margine, scansione con sinalefi e accenti correggibili.
-In arrivo: rime, forme e sinonimi (tappa 3), varianti e DOCX (4), lettore critico e descrittore da foto (5).
+Tappa 3 di 5. Fatti: quaderno, taccuino, parole-etichetta, indice, esportazione, sincronia;
+misura del verso a margine, scansione con sinalefi e accenti correggibili;
+rime colorate, schema della strofa, rimario con assonanze e consonanze, sinonimi suggeriti.
+In arrivo: varianti e DOCX (tappa 4), lettore critico e descrittore da foto (5).
 
 ## Metrica
 
@@ -17,6 +18,9 @@ sbagliano (circa 63.000 su 393.000 forme esaminate), ricavate da GLAFF-IT e, per
 WikiPron; vi si aggiungono le voci di `scripts/lessico-a-mano.json`. I file di partenza non sono nel repository:
 si scaricano dalle rispettive pagine e si passano a `npm run lessico -- --glaff GLAFFIT.txt --wikipron ita_latn_broad.tsv`.
 Il collaudo (`prove/metrica.test.ts`) usa versi di pubblico dominio.
+
+`public/rimario.txt` e `public/sinonimi.json` si rigenerano con `scripts/costruisci-rimario.ts` da GLAFF-IT e dai
+file italiani di Open Multilingual Wordnet (MultiWordNet e ItalWordNet); l'app li scarica alla prima richiesta.
 
 ## Sviluppo
 
