@@ -1,13 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#fbf8f1"/>
-  <!-- il segno d'inchiostro -->
-  <path d="M78 418C128 452 196 436 176 388S178 344 201 331" fill="none" stroke="#8a2b2b" stroke-width="22" stroke-linecap="round"/>
-  <!-- la penna di canna -->
-  <g transform="rotate(38 256 256)">
-    <path d="M226 18h60v236l-30 96-30-96z" fill="#c9a66b"/>
-    <path d="M226 18h20v236l10 96-30-96z" fill="#b08a4d"/>
-    <path d="M226 96h60v14h-60zM226 176h60v10h-60z" fill="#8d6a35"/>
-    <path d="M240 254h32l-16 96z" fill="#3a2a17"/>
-    <path d="M256 262v70" stroke="#fbf8f1" stroke-width="4" stroke-linecap="round"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#f8f7f3"/>
+<path d="M190 0h132v196l-52 150h-28l-52-150z" fill="#1a1918"/>
+<path d="M256 214v132" stroke="#f8f7f3" stroke-width="9"/><rect x="190" y="92" width="132" height="9" fill="#f8f7f3"/>
+<path d="M256 376c26 36 32 62 0 76-32-14-26-40 0-76z" fill="#8a2b2b"/></svg>
