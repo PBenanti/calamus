@@ -719,7 +719,7 @@ function apriMenu() {
     <p class="nota">${esc($('stato').textContent ?? '')}</p>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   $('mn-indice').onclick = apriIndice; $('mn-esporta').onclick = () => $('b-esporta').click();
-  $('mn-poetica').onclick = () => apriPoetica(); $('mn-aiuto').onclick = () => apriAiuto(); $('mn-imp').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
+  $('mn-poetica').onclick = apriManuale; $('mn-aiuto').onclick = () => apriAiuto(); $('mn-imp').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
 }
 function apriStrumenti() {
   apriFoglio(`<h2>Strumenti</h2><ul class="elenco">
@@ -750,24 +750,36 @@ async function cartolina(p: Poesia): Promise<Blob> {
   g.fillStyle = '#8a2b2b'; g.beginPath(); g.arc(L / 2, c.height - 80, 7, 0, 7); g.fill();
   return new Promise(ok => c.toBlob(b => ok(b!), 'image/png'));
 }
-async function apriPoetica(id?: string) {
-  const { CAPITOLI } = await import('./poetica'); const c = CAPITOLI.find(x => x.id === id);
-  if (!c) {
-    apriFoglio(`<div class="testata"><h2>Manuale di poetica</h2></div>
-      <p class="nota">Come è fatto un verso, come si misura, come si lega agli altri, e come si lavora a una poesia.</p>
-      <ul class="elenco" style="flex:1;overflow-y:auto">${CAPITOLI.map((x, i) => `<li><button data-c="${x.id}"><span>${i + 1}. ${esc(x.titolo)}</span><small>${esc(x.sommario)}</small></button></li>`).join('')}</ul>
-      <div class="fila fissa"><button class="bordo" id="indietro">Indietro</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
-    $('foglio').classList.add('alto');
-    $('foglio').querySelectorAll<HTMLElement>('[data-c]').forEach(b => b.onclick = () => apriPoetica(b.dataset.c));
-    $('indietro').onclick = apriMenu; $('chiudi').onclick = chiudiFoglio; return;
-  }
-  const i = CAPITOLI.indexOf(c), succ = CAPITOLI[i + 1];
-  apriFoglio(`<div class="testata"><h2>${esc(c.titolo)}</h2></div><div class="manuale">${c.html}</div>
-    <div class="fila fissa"><button class="bordo" id="indietro">Indice</button>${succ ? `<button class="pieno" id="succ">${esc(succ.titolo)} ›</button>` : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
-  $('foglio').classList.add('alto');
-  $('foglio').querySelectorAll<HTMLElement>('[data-modello]').forEach(b => b.onclick = () => apriModelli(b.dataset.modello));
-  $('indietro').onclick = () => apriPoetica(); if (succ) $('succ').onclick = () => apriPoetica(succ.id); $('chiudi').onclick = chiudiFoglio;
+// Il manuale si legge a tutta finestra: in una finestra a parte sul computer, a tutto schermo con «Indietro» sul telefono.
+const finestraManuale = new URLSearchParams(location.search).has('manuale');
+const canale = 'BroadcastChannel' in window ? new BroadcastChannel('calamus') : null;
+canale?.addEventListener('message', e => { if (!finestraManuale && e.data?.modello) { window.focus(); apriModelli(e.data.modello); } });
+function chiudiLettura() { if (finestraManuale) { window.close(); setTimeout(() => { location.href = './'; }, 200); } else $('lettura').hidden = true; }
+function apriManuale() {
+  chiudiFoglio();
+  if (matchMedia('(min-width: 1000px) and (pointer: fine)').matches && window.open('?manuale', 'calamus-manuale', 'popup,width=640,height=880')) return;
+  apriPoetica();
 }
+async function apriPoetica(id?: string) {
+  const { CAPITOLI } = await import('./poetica'); const c = CAPITOLI.find(x => x.id === id), box = $('lettura'); box.hidden = false;
+  if (!c) {
+    box.innerHTML = `<header><button id="lt-indietro">‹ ${finestraManuale ? 'Chiudi' : 'Indietro'}</button><b>Manuale di poetica</b></header>
+      <div class="manuale lt-corpo"><p class="nota">Come è fatto un verso, come si misura, come si lega agli altri, e come si lavora a una poesia.</p>
+      <ul class="elenco">${CAPITOLI.map((x, n) => `<li><button data-c="${x.id}"><span>${n + 1}. ${esc(x.titolo)}</span><small>${esc(x.sommario)}</small></button></li>`).join('')}</ul></div>`;
+    box.querySelectorAll<HTMLElement>('[data-c]').forEach(b => b.onclick = () => apriPoetica(b.dataset.c));
+    $('lt-indietro').onclick = chiudiLettura; return;
+  }
+  const succ = CAPITOLI[CAPITOLI.indexOf(c) + 1];
+  box.innerHTML = `<header><button id="lt-indietro">‹ Indice</button><b>Manuale di poetica</b></header>
+    <div class="manuale lt-corpo"><h2>${esc(c.titolo)}</h2>${c.html}
+    <div class="fila">${succ ? `<button class="pieno" id="succ">${esc(succ.titolo)} ›</button>` : ''}<button class="bordo" id="lt-indice">Indice</button></div></div>`;
+  box.querySelectorAll<HTMLElement>('[data-modello]').forEach(b => b.onclick = () => {
+    if (finestraManuale && canale) { canale.postMessage({ modello: b.dataset.modello }); avvisa('Il modello si è aperto nella finestra di Calamus.'); }
+    else { box.hidden = true; apriModelli(b.dataset.modello); } });
+  $('lt-indietro').onclick = $('lt-indice').onclick = () => apriPoetica(); if (succ) $('succ').onclick = () => apriPoetica(succ.id);
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lettura').hidden && !finestraManuale) $('lettura').hidden = true; });
+if (finestraManuale) { document.title = 'Manuale di poetica · Calamus'; apriPoetica(); }
 async function apriAiuto(id?: string) {
   const { AIUTO } = await import('./aiuto'); const v = AIUTO.find(x => x.id === id);
   if (!v) {

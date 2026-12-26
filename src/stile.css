@@ -298,3 +298,13 @@ body.solo-testo #inviti, body.scrivendo #inviti { display: none; }
   #scena, .giu { transition: margin-right .25s; }
   body:has(#foglio:not([hidden])) #scena, body:has(#foglio:not([hidden])) .giu { margin-right: 27rem; }
 }
+
+/* Manuale a tutta finestra */
+#lettura { position: fixed; inset: 0; z-index: 25; background: var(--carta); display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#lettura[hidden] { display: none; }
+#lettura header { display: flex; align-items: center; gap: .5rem; padding: .2rem .6rem; border-bottom: 1px solid var(--riga); }
+#lettura header button { font-size: 1.05rem; color: var(--segno); padding-left: .3rem; }
+#lettura header b { font-weight: 500; font-style: italic; color: var(--tenue); flex: 1; text-align: right; padding-right: .5rem; font-size: .95rem; }
+.lt-corpo { padding: 1rem 1.2rem 2rem; font-size: 1.15rem; } .lt-corpo > * { max-width: 38rem; margin-left: auto !important; margin-right: auto !important; }
+.lt-corpo h2 { font-size: 1.7rem; font-style: italic; font-weight: 500; margin-top: .4rem; margin-bottom: 1rem; }
+@media print { #lettura { display: none !important; } }

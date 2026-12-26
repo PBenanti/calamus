@@ -11,7 +11,7 @@ export const AIUTO: Voce[] = [
     ['Parole', 'Mostra le parole come etichette da toccare; un secondo tocco torna al testo.'],
     ['Nuova', 'Una pagina nuova in fondo al quaderno.'],
     ['Strumenti', 'Ascolto, stesure, forma, modelli, taccuino, lettore critico.'],
-    ['Altro', 'Indice, esportazione, manuale di poetica, aiuto, impostazioni.'],
+    ['Altro', 'Indice, esportazione, manuale di poetica, aiuto, impostazioni. Il manuale si apre in una finestra a parte sul computer e a tutto schermo sul telefono, con «Indietro» in alto a sinistra.'],
     ['Dito a destra o a sinistra', 'Sfoglia le pagine. Con il mouse compaiono due frecce ai lati della barra.'],
     ['Pagina vuota', 'Propone tre modi di cominciare: da un modello, da un appunto, dall’aiuto.'] ] },
   { id: 'strumenti', titolo: 'Strumenti', intro: 'Ciò che serve mentre si lavora a una poesia.', comandi: [
