@@ -173,3 +173,10 @@ button:disabled { opacity: .45; cursor: default; }
   #stampa .fronte h1 { font-style: italic; font-weight: normal; font-size: 20pt; text-align: center; margin-top: 8cm; }
   @page { size: A4; margin: 3cm 3cm 3cm 3.5cm; }
 }
+
+/* Tappa 5: lettore critico e descrittore */
+.modi button { padding-left: .55rem; padding-right: .55rem; }
+.lettura { background: #fff; border: 1px solid var(--riga); border-radius: .5rem; padding: .6rem .9rem; margin: .3rem 0; font-size: 1.02rem; line-height: 1.6; }
+.lettura p { margin: 0 0 .6rem; } .lettura p:last-child { margin: 0; }
+.foto { display: block; max-width: 100%; max-height: 32dvh; border-radius: .5rem; margin: .6rem 0 .3rem; }
+#f-mod .fila { margin-top: .4rem; flex-wrap: wrap; }

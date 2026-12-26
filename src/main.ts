@@ -6,6 +6,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { tutti, salva, nuovoId, soloMemoria, SCHEMA, type Poesia, type Frammento } from './db';
 import { config } from './firebase-config';
 import { creaDocx, stampa, leggi, zitto, staLeggendo, type Brano } from './uscite';
+import { impostazioni, chiedi, riduciFoto, MODELLO_PREDEFINITO, SISTEMA_LETTORE, SISTEMA_DOMANDA, SISTEMA_FOTO } from './modello';
 import { FORME, controlla, type Esito, type Verso } from './forme';
 import { scomponi, scheda, aggiungi, togli, sostituisci, sospese, type Pezzo } from './parole';
 
@@ -423,6 +424,106 @@ function apriForma() {
   $('chiudi').onclick = chiudiFoglio;
 }
 
+// ---------- modello: lettore critico e descrittore da foto ----------
+function modelloSpento(titolo: string) {
+  apriFoglio(`<h2>${titolo}</h2>
+    <p class="nota">Questa funzione usa un modello linguistico ed è spenta. Finché resta spenta, nessun testo e nessuna foto lasciano il dispositivo, a parte la sincronia del quaderno.</p>
+    <p class="nota">Per accenderla serve una chiave dell’API di Anthropic, che resta su questo dispositivo.</p>
+    <div class="fila"><button class="pieno" id="vai-imp">Apri le impostazioni</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('vai-imp').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
+}
+const aParagrafi = (t: string) => t.split(/\n\s*\n|\n/).filter(x => x.trim()).map(x => `<p>${esc(x.trim())}</p>`).join('');
+async function tieniNelTaccuino(testo: string) {
+  const f: Frammento = { id: nuovoId(), testo, creato: Date.now(), rev: nuovoId() }; arch.frammenti.push(f); vista(); await salva('frammenti', f); sinc?.manda('frammenti', f); return f;
+}
+
+function apriLettore(lettura = '', scambi: [string, string][] = []) {
+  if (!impostazioni.acceso) return modelloSpento('Lettore critico');
+  const p = corrente();
+  const scheda = () => {
+    const righe = schemaDi(p.testo); let n = 0;
+    const versi = p.testo.split('\n').map((v, i) => { const r = righe[i]; return r ? `${++n}. ${v.trim()}   [${r.misura} sillabe${r.colore >= 0 ? ', rima ' + r.lettera : ''}]` : ''; }).join('\n');
+    return `Titolo: ${p.titolo || '(senza titolo)'}\n${FORME.find(f => f.id === p.forma) ? 'Forma dichiarata: ' + FORME.find(f => f.id === p.forma)!.nome + '\n' : ''}\n${versi}`;
+  };
+  apriFoglio(`<h2>Lettore critico</h2>
+    ${lettura ? `<div class="lettura">${aParagrafi(lettura)}</div>` : '<p class="nota">Il lettore riceve questa poesia con la sua scansione e dice dove il ritmo cede, quali immagini sono consunte, che cosa si ripete. Non riscrive i versi.</p>'}
+    ${scambi.map(([d, r]) => `<h3>${esc(d)}</h3><div class="lettura">${aParagrafi(r)}</div>`).join('')}
+    <p class="nota" id="l-stato" aria-live="polite"></p>
+    ${lettura ? `<form class="fila" id="f-dom"><input id="i-dom" placeholder="Una domanda su un punto preciso" autocomplete="off" enterkeyhint="send"><button class="pieno">Chiedi</button></form>` : ''}
+    <div class="fila"><button class="${lettura ? 'bordo' : 'pieno'}" id="l-leggi">${lettura ? 'Rileggi' : 'Leggi questa poesia'}</button>${lettura ? '<button class="bordo" id="l-tieni">Tieni nel taccuino</button>' : ''}<button class="bordo" id="chiudi">Chiudi</button></div>
+    <p class="nota">A ogni richiesta il testo della poesia va ad Anthropic, con il modello «${esc(impostazioni.nome)}». Non parte nulla da solo.</p>`);
+  const stato = (t: string) => { const e = document.getElementById('l-stato'); if (e) e.textContent = t; };
+  $('l-leggi').onclick = async () => {
+    if (!p.testo.trim()) { stato('La pagina è bianca.'); return; }
+    stato('Il lettore sta leggendo…'); $<HTMLButtonElement>('l-leggi').disabled = true;
+    try { apriLettore(await chiedi(SISTEMA_LETTORE, [{ type: 'text', text: scheda() }], 700)); }
+    catch (e) { stato((e as Error).message); $<HTMLButtonElement>('l-leggi').disabled = false; }
+  };
+  if (lettura) {
+    $('l-tieni').onclick = async () => { await tieniNelTaccuino(`Lettura di «${p.titolo || 'senza titolo'}»\n${lettura}`); $('l-tieni').textContent = 'Tenuta'; };
+    $<HTMLFormElement>('f-dom').onsubmit = async e => {
+      e.preventDefault(); const d = $<HTMLInputElement>('i-dom').value.trim(); if (!d) return;
+      stato('Il lettore sta rispondendo…');
+      try { const r = await chiedi(SISTEMA_DOMANDA, [{ type: 'text', text: `${scheda()}\n\nLa tua lettura precedente:\n${lettura}\n\nDomanda dell'autore: ${d}` }], 400); apriLettore(lettura, [...scambi, [d, r]]); $('foglio').scrollTop = $('foglio').scrollHeight; }
+      catch (er) { stato((er as Error).message); }
+    };
+  }
+  $('chiudi').onclick = chiudiFoglio;
+}
+
+function apriDescrittore() {
+  if (!impostazioni.acceso) return modelloSpento('Da una foto');
+  apriFoglio(`<h2>Da una foto</h2>
+    <p class="nota">Scatta o scegli una foto: il modello ne dà una visione in prosa e un elenco di parole. Non scrive versi.</p>
+    <input type="file" id="i-foto" accept="image/*" capture="environment" hidden><input type="file" id="i-foto2" accept="image/*" hidden>
+    <div class="fila"><button class="pieno" id="d-scatta">Scatta</button><button class="bordo" id="d-scegli">Scegli dalle foto</button><button class="bordo" id="chiudi">Chiudi</button></div>
+    <div id="d-esito"></div>
+    <p class="nota">La foto viene ridotta su questo dispositivo, perde posizione e data, va ad Anthropic e non viene conservata da Calamus.</p>`);
+  $('d-scatta').onclick = () => $('i-foto').click(); $('d-scegli').onclick = () => $('i-foto2').click(); $('chiudi').onclick = chiudiFoglio;
+  const tratta = async (e: Event) => {
+    const file = (e.target as HTMLInputElement).files?.[0]; const box = $('d-esito'); if (!file) return;
+    box.innerHTML = '<p class="nota">Riduco la foto…</p>';
+    try {
+      const f = await riduciFoto(file);
+      box.innerHTML = `<img class="foto" src="${f.url}" alt="La foto inviata"><p class="nota">Inviata a ${f.larghezza}×${f.altezza} px, ${f.kB} kB. Il modello sta guardando…</p>`;
+      const t = await chiedi(SISTEMA_FOTO, [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: f.base64 } }, { type: 'text', text: 'Ecco la fotografia.' }], 900);
+      const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)) as { visione?: string; sostantivi?: string[]; aggettivi?: string[]; verbi?: string[] };
+      const gruppo = (nome: string, v?: string[]) => v?.length ? `<h3>${nome}</h3><div class="alternative rimario">${v.map(w => `<span><button data-w="${esc(String(w))}">${esc(String(w))}</button></span>`).join('')}</div>` : '';
+      box.innerHTML = `<img class="foto" src="${f.url}" alt="La foto inviata"><div class="lettura">${aParagrafi(j.visione ?? '')}</div>
+        <div class="fila"><button class="bordo" id="d-tieni">Tieni la visione nel taccuino</button></div>
+        <p class="nota">Tocca le parole che vuoi portare nel taccuino: finiscono insieme in un solo appunto.</p>
+        ${gruppo('Sostantivi', j.sostantivi)}${gruppo('Aggettivi', j.aggettivi)}${gruppo('Verbi', j.verbi)}`;
+      $('d-tieni').onclick = async () => { await tieniNelTaccuino(j.visione ?? ''); $('d-tieni').textContent = 'Tenuta'; ($('d-tieni') as HTMLButtonElement).disabled = true; };
+      let appunto: Frammento | null = null; const scelte: string[] = [];
+      box.querySelectorAll<HTMLButtonElement>('[data-w]').forEach(b => b.onclick = async () => {
+        scelte.push(b.dataset.w!); b.disabled = true;
+        if (!appunto) appunto = await tieniNelTaccuino(scelte.join(', '));
+        else { appunto.testo = scelte.join(', '); appunto.rev = nuovoId(); await salva('frammenti', appunto); sinc?.manda('frammenti', appunto); }
+      });
+    } catch (er) {
+      box.innerHTML = `<p class="nota">${esc(er instanceof SyntaxError ? 'Il modello ha risposto in una forma che non so leggere: riprova.' : (er as Error).message || 'Non sono riuscito a trattare la foto.')}</p>`;
+    }
+  };
+  $('i-foto').onchange = tratta; $('i-foto2').onchange = tratta;
+}
+
+function apriGuida() {
+  const v = (t: string, d: string) => `<h3>${t}</h3><p class="nota">${d}</p>`;
+  apriFoglio(`<h2>Guida</h2>
+    ${v('Scrivere', 'Ogni pagina è una poesia. Si sfoglia con le frecce in basso o con il dito; «＋ pagina» ne apre una nuova. «Scrivi» è il testo libero, «Parole» lo mostra come etichette da toccare.')}
+    ${v('Taccuino', 'Per i versi al volo: si appuntano e poi si portano in fondo alla pagina aperta con un tocco.')}
+    ${v('Parole', 'Toccando una parola si apre la sua scheda: alternative scritte da te, sinonimi suggeriti, rime. Toccare un’alternativa la prova nel verso; la parola tolta resta in scheda.')}
+    ${v('Misura', 'A margine di ogni verso c’è il numero delle sillabe metriche e, se il verso rima, la lettera dello schema. Toccando il numero si vedono sillabe e accenti, si separano o riuniscono le vocali che si incontrano, si corregge l’accento di una parola e si tengono da parte altre stesure del verso (segnate da un punto).')}
+    ${v('Forma', 'La riga in fondo alla pagina mostra lo schema delle rime. Toccandola si sceglie una forma chiusa come guida: i versi che non la rispettano hanno la misura in rosso.')}
+    ${v('Stesure', 'La pagina conserva il suo stato quando riprendi a scrivere dopo una pausa. Da «Stesure» si torna a uno stato precedente.')}
+    ${v('Pagine e sillogi', 'Toccando «pagina … di …» si aprono le miniature: lì si selezionano più pagine per eliminarle, spostarle o raccoglierle in una silloge. Le pagine eliminate stanno nel cestino.')}
+    ${v('Esportare', '«Esporta» dà la poesia, la silloge o il quaderno in testo, in Word o in stampa (da cui il PDF), e la copia di sicurezza completa.')}
+    ${v('Sincronia', 'La scritta in alto al centro dice lo stato e apre accesso e impostazioni. Fuori rete si scrive lo stesso: le modifiche partono quando l’app torna in primo piano con la rete.')}
+    ${v('Lettore e foto', 'Sono le sole funzioni che usano un modello linguistico e sono spente finché non le accendi dalle impostazioni. «Lettore» commenta la poesia senza riscriverla; dal taccuino, «Da una foto» ricava parole e una visione in prosa.')}
+    <div class="fila"><button class="bordo" id="indietro">Indietro</button><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('indietro').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
+}
+
 // ---------- stesure ----------
 const ora = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 function apriStesure() {
@@ -557,10 +658,11 @@ function apriTaccuino() {
     <button class="rosso" data-via="${f.id}" aria-label="Elimina appunto">×</button></li>`;
   apriFoglio(`<h2>Taccuino</h2>
     <form id="f-fr"><textarea id="t-fr" placeholder="Un verso, un'immagine, una parola…"></textarea>
-    <div class="fila"><button class="pieno">Appunta</button><button type="button" class="bordo" id="chiudi">Chiudi</button></div></form>
+    <div class="fila"><button class="pieno">Appunta</button><button type="button" class="bordo" id="t-foto">Da una foto</button><button type="button" class="bordo" id="chiudi">Chiudi</button></div></form>
     <h3>Appunti</h3>${frammenti.length ? `<ul class="elenco">${frammenti.map(voce).join('')}</ul>
     <p class="nota">Tocca un appunto per portarlo in fondo alla pagina aperta.</p>` : '<p class="nota">Nessun appunto.</p>'}`);
   $<HTMLTextAreaElement>('t-fr').focus();
+  $('t-foto').onclick = apriDescrittore;
   $<HTMLFormElement>('f-fr').onsubmit = async e => {
     e.preventDefault(); const t = $<HTMLTextAreaElement>('t-fr').value.trim(); if (!t) return;
     const f: Frammento = { id: nuovoId(), testo: t, creato: Date.now(), rev: nuovoId() }; arch.frammenti.push(f); vista(); await salva('frammenti', f); sinc?.manda('frammenti', f); apriTaccuino();
@@ -639,10 +741,27 @@ function apriSincronia() {
     <p class="nota">${!sinc ? 'La sincronia non è ancora configurata: i testi restano su questo dispositivo.'
       : u ? `Collegato come ${esc(u.email ?? '')}. Stato: ${esc(statoSinc)}.` : 'Non collegato: i testi restano su questo dispositivo.'}</p>
     ${sinc ? `<div class="fila"><button class="pieno" id="s-acc">${u ? 'Esci' : 'Accedi con Google'}</button></div>` : ''}
+    <h3>Modello linguistico</h3>
+    <p class="nota">Serve solo a «Lettore» e a «Da una foto». ${impostazioni.acceso ? 'È acceso: riceve un testo o una foto soltanto quando lo chiedi.' : 'È spento: nessun testo e nessuna foto lasciano il dispositivo, a parte la sincronia.'}</p>
+    <form id="f-mod"><div class="fila"><input id="i-chiave" type="password" placeholder="${impostazioni.haChiave ? 'Chiave salvata su questo dispositivo' : 'Chiave dell’API di Anthropic'}" autocomplete="off" aria-label="Chiave dell’API"></div>
+      <div class="fila"><input id="i-modello" value="${esc(impostazioni.nome)}" autocapitalize="none" autocomplete="off" aria-label="Nome del modello"></div>
+      <div class="fila"><button class="pieno">${impostazioni.acceso ? 'Salva' : 'Salva e accendi'}</button>${impostazioni.acceso ? '<button type="button" class="bordo" id="mod-spegni">Spegni</button>' : ''}${impostazioni.haChiave ? '<button type="button" class="bordo rosso" id="mod-dimentica">Dimentica la chiave</button>' : ''}</div></form>
+    <p class="nota">La chiave resta su questo dispositivo e non si sincronizza: va inserita su ciascuno. Chi avesse accesso al dispositivo sbloccato potrebbe leggerla.</p>
     <h3>Informazioni</h3>
+    <div class="fila" style="margin:0 0 .4rem"><button class="bordo" id="apri-guida">Guida</button></div>
     <p class="nota">Calamus, quaderno di poesia. Ideato da Paolo Benanti. Uso personale e amatoriale; è vietato ogni uso commerciale. Per la licenza: info@paolobenanti.com</p>
     <p class="nota">Lessico degli accenti e rimario derivano da GLAFF-IT (B. Calderone, M. Pascoli, F. Sajous, N. Hathout, laboratorio CLLE-ERSS di Tolosa) e da WikiPron, entrambi tratti dal Wikizionario. GLAFF-IT è distribuito con licenza Creative Commons BY-SA 3.0, e così i dati che ne derivano. I sinonimi vengono da MultiWordNet (FBK, CC BY 3.0) e ItalWordNet (CNR, ODC-BY), tramite Open Multilingual Wordnet.</p>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('apri-guida').onclick = apriGuida;
+  $<HTMLFormElement>('f-mod').onsubmit = e => {
+    e.preventDefault(); const k = $<HTMLInputElement>('i-chiave').value.trim();
+    if (k) impostazioni.chiave(k);
+    impostazioni.modello($<HTMLInputElement>('i-modello').value || MODELLO_PREDEFINITO);
+    if (impostazioni.haChiave) impostazioni.accendi(true); else avvisa('Per accendere il modello serve la chiave.');
+    apriSincronia();
+  };
+  document.getElementById('mod-spegni')?.addEventListener('click', () => { impostazioni.accendi(false); apriSincronia(); });
+  document.getElementById('mod-dimentica')?.addEventListener('click', () => { impostazioni.chiave(''); apriSincronia(); });
   if (sinc) $('s-acc').onclick = async () => {
     try { if (u) await sinc!.esci(); else await sinc!.accedi(); chiudiFoglio(); }
     catch { avvisa('Accesso non riuscito. Riprova tra poco.'); }
@@ -671,6 +790,7 @@ $('conta').onclick = () => salvaOra().then(() => apriMiniature());
 $('m-scrivi').onclick = () => impostaModo('scrivi');
 $('m-parole').onclick = () => salvaOra().then(() => impostaModo('parole'));
 $('m-stesure').onclick = () => salvaOra().then(apriStesure);
+$('m-lettore').onclick = () => salvaOra().then(() => apriLettore());
 $('m-ascolta').onclick = () => {
   const b = $('m-ascolta');
   if (staLeggendo()) { zitto(); b.textContent = 'Ascolta'; return; }
