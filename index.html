@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3efe6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calamus">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icona.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icona-180.png">
+<title>Calamus</title>
+</head>
+<body>
+<div id="app">
+  <header class="barra">
+    <button id="b-indice" aria-label="Indice del quaderno">Indice</button>
+    <button id="stato" aria-live="polite" aria-label="Stato e sincronia"></button>
+    <button id="b-taccuino">Taccuino</button>
+    <button id="b-esporta">Esporta</button>
+  </header>
+  <main id="scena">
+    <div id="libro">
+      <article id="pagina" aria-label="Pagina del quaderno">
+        <input id="titolo" type="text" placeholder="Titolo" autocomplete="off" aria-label="Titolo della poesia">
+        <div class="modi" role="tablist">
+          <button id="m-scrivi" role="tab" aria-selected="true">Scrivi</button>
+          <button id="m-parole" role="tab" aria-selected="false">Parole</button>
+        </div>
+        <div id="editor"></div>
+        <div id="parole" hidden></div>
+        <footer id="piede"></footer>
+      </article>
+    </div>
+  </main>
+  <nav class="barra giu">
+    <button id="b-prec" aria-label="Pagina precedente">‹</button>
+    <span id="conta"></span>
+    <button id="b-nuova" aria-label="Nuova pagina">＋ pagina</button>
+    <button id="b-succ" aria-label="Pagina successiva">›</button>
+  </nav>
+  <div id="velo" hidden></div>
+  <section id="foglio" hidden role="dialog" aria-modal="true"></section>
+  <div id="avviso" hidden></div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

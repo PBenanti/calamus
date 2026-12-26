@@ -1,0 +1,28 @@
+{
+  "name": "calamus",
+  "version": "0.1.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "anteprima": "vite build --mode anteprima",
+    "verifica": "tsc && node --experimental-strip-types --no-warnings prove/riconcilia.test.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "codemirror": "^6.0.2",
+    "firebase": "^13.5.1"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,97 @@
+:root {
+  --carta: #fefefc; --inchiostro: #1c1b1a; --riga: #e4e9f0; --tavolo: #f3efe6;
+  --tenue: #7b766d; --segno: #8a2b2b; --interlinea: 2rem;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "EB Garamond", Garamond, Georgia, serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--tavolo); color: var(--inchiostro);
+  font-family: var(--serif); -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: .55rem .8rem; border-radius: .5rem; cursor: pointer; min-height: 44px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--segno); outline-offset: 2px; }
+#app { display: flex; flex-direction: column; height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.barra { display: flex; align-items: center; gap: .25rem; padding: .15rem .5rem; font-size: .95rem; color: var(--tenue); }
+.barra button { color: var(--inchiostro); }
+#stato { flex: 1; text-align: center; font-size: .8rem; font-style: italic; color: var(--tenue) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.giu { justify-content: space-between; }
+.giu #b-prec, .giu #b-succ { font-size: 1.6rem; line-height: 1; min-width: 56px; }
+#conta { font-variant-numeric: oldstyle-nums; }
+
+#scena { flex: 1; min-height: 0; display: flex; justify-content: center; padding: .25rem .6rem .4rem; }
+#libro { position: relative; width: min(100%, 44rem); height: 100%; }
+/* i fogli sotto la pagina aperta */
+#libro::before, #libro::after { content: ""; position: absolute; inset: 0; background: var(--carta);
+  border-radius: 3px 10px 10px 3px; box-shadow: 0 1px 2px rgba(60,50,30,.18); }
+#libro::before { transform: translate(5px, 5px); }
+#libro::after { transform: translate(2.5px, 2.5px); }
+#pagina, .foglio-volante { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column;
+  background-color: var(--carta);
+  background-image: linear-gradient(90deg, rgba(60,50,30,.10), transparent 14px);
+  border-radius: 3px 10px 10px 3px; box-shadow: 0 2px 10px rgba(60,50,30,.22);
+  padding: 1.1rem 1.1rem .4rem 1.6rem; overflow: hidden; }
+.foglio-volante { z-index: 5; pointer-events: none; will-change: transform, opacity; transform-origin: left center; box-shadow: none; }
+.gira-avanti { animation: avanti .55s cubic-bezier(.4,.1,.3,1) forwards; }
+.gira-indietro { animation: indietro .55s cubic-bezier(.4,.1,.3,1) forwards; }
+@keyframes avanti { from { transform: perspective(1800px) rotateY(0); } to { transform: perspective(1800px) rotateY(-115deg); opacity: .2; } }
+@keyframes indietro { from { transform: perspective(1800px) rotateY(-115deg); opacity: .2; } to { transform: perspective(1800px) rotateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gira-avanti, .gira-indietro { animation: svanisci .15s linear forwards; } .gira-indietro { animation-direction: reverse; } }
+@keyframes svanisci { to { opacity: 0; } }
+
+#titolo { border: 0; background: none; font-size: 1.45rem; font-style: italic; width: 100%; padding: 0 0 .2rem; }
+#titolo::placeholder { color: #bdb8ae; }
+.modi { display: flex; gap: .2rem; margin: .1rem 0 .35rem; font-size: .85rem; }
+.modi button { min-height: 34px; padding: .2rem .75rem; color: var(--tenue); border: 1px solid transparent; }
+.modi button[aria-selected="true"] { color: var(--inchiostro); border-color: var(--riga); background: #f7f8fa; }
+#editor, #parole { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background-image: repeating-linear-gradient(transparent 0 calc(var(--interlinea) - 1px), var(--riga) calc(var(--interlinea) - 1px) var(--interlinea));
+  background-attachment: local; font-size: 1.15rem; line-height: var(--interlinea); }
+#piede { font-size: .75rem; color: var(--tenue); text-align: right; padding: .25rem 0; font-style: italic; }
+
+/* CodeMirror: carta nuda, rientro sporgente per i versi che vanno a capo */
+.cm-editor { height: 100%; background: none; }
+.cm-editor.cm-focused { outline: none; }
+.cm-scroller { font-family: var(--serif) !important; line-height: var(--interlinea) !important; overflow: visible !important; }
+.cm-content { padding: 0 !important; caret-color: var(--segno); }
+.cm-line { padding: 0 0 0 2.2em !important; text-indent: -2.2em; }
+.cm-placeholder { color: #bdb8ae; font-style: italic; text-indent: 0; }
+
+/* Modo Parole */
+.verso { padding-left: 2.2em; text-indent: -2.2em; min-height: var(--interlinea); }
+.verso.vuoto { height: var(--interlinea); }
+.etichetta { display: inline; text-indent: 0; padding: .12em .28em; margin: 0 -.1em; min-height: 0; border-radius: .35em;
+  line-height: inherit; background: rgba(138,43,43,0); transition: background .15s; }
+.etichetta:hover { background: rgba(138,43,43,.08); }
+.etichetta.con-scheda { background: rgba(138,43,43,.10); box-shadow: inset 0 -2px 0 rgba(138,43,43,.45); }
+.etichetta.attiva { background: var(--segno); color: #fff; }
+.sospese { margin-top: var(--interlinea); font-size: .9rem; color: var(--tenue); line-height: var(--interlinea); }
+.sospese button { min-height: 0; padding: .05em .5em; border: 1px dashed #c9c3b8; margin-right: .3em; }
+
+/* Fogli inferiori */
+#velo { position: fixed; inset: 0; background: rgba(40,35,25,.28); z-index: 20; }
+#foglio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 78dvh; overflow-y: auto;
+  width: min(100%, 44rem); margin: 0 auto; background: var(--carta); border-radius: 16px 16px 0 0;
+  padding: 1rem 1.1rem calc(1rem + env(safe-area-inset-bottom)); box-shadow: 0 -6px 30px rgba(40,35,25,.25); }
+#foglio h2 { margin: 0 0 .6rem; font-size: 1.2rem; font-style: italic; font-weight: 500; }
+#foglio h3 { margin: 1rem 0 .3rem; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); font-weight: 500; }
+#foglio p.nota { color: var(--tenue); font-size: .9rem; margin: .3rem 0; }
+.elenco { list-style: none; margin: 0; padding: 0; }
+.elenco li { display: flex; align-items: center; gap: .4rem; border-bottom: 1px solid var(--riga); }
+.elenco li > button:first-child { flex: 1; text-align: left; }
+.elenco small { color: var(--tenue); display: block; }
+.fila { display: flex; gap: .4rem; margin-top: .6rem; }
+.fila input, #foglio textarea { flex: 1; border: 1px solid #cfd5dd; border-radius: .5rem; padding: .6rem .7rem; background: #fff; font-size: 1.05rem; width: 100%; }
+#foglio textarea { min-height: 6.5rem; resize: vertical; line-height: 1.6; }
+.pieno { background: var(--inchiostro); color: var(--carta) !important; }
+.bordo { border: 1px solid #cfd5dd; }
+.rosso { color: var(--segno) !important; }
+.alternative { display: flex; flex-wrap: wrap; gap: .4rem; }
+.alternative span { display: inline-flex; align-items: center; border: 1px solid #cfd5dd; border-radius: 2rem; background: #fff; }
+.alternative span button { min-height: 40px; padding: .3rem .7rem; }
+.alternative span button + button { padding-left: .2rem; color: var(--tenue); }
+#avviso { position: fixed; left: .7rem; right: .7rem; bottom: calc(4.2rem + env(safe-area-inset-bottom)); z-index: 30; margin: 0 auto;
+  max-width: 30rem; background: var(--inchiostro); color: var(--carta); border-radius: .8rem; padding: .8rem 1rem; font-size: .95rem;
+  display: flex; gap: .6rem; align-items: flex-start; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+#avviso button { color: var(--carta); min-height: 0; padding: 0 .3rem; }
+[hidden] { display: none !important; }
+@media (min-width: 60rem) { #scena { padding-top: 1rem; padding-bottom: 1rem; } #pagina, .foglio-volante { padding: 2rem 2.2rem .6rem 3rem; } }
