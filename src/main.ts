@@ -510,7 +510,7 @@ function apriDescrittore() {
 function apriGuida() {
   const v = (t: string, d: string) => `<h3>${t}</h3><p class="nota">${d}</p>`;
   apriFoglio(`<h2>Guida</h2>
-    ${v('Scrivere', 'Ogni pagina è una poesia. Si sfoglia con le frecce in basso o con il dito; «＋ pagina» ne apre una nuova. «Scrivi» è il testo libero, «Parole» lo mostra come etichette da toccare.')}
+    ${v('Scrivere', 'Ogni pagina è una poesia. Si sfoglia con le frecce in basso o con il dito; «＋ pagina» ne apre una nuova. «Scrivi» è il testo libero, «Parole» lo mostra come etichette da toccare. Il segno ⤢ in alto a destra della pagina lascia sullo schermo solo il testo; × o il tasto Esc riportano tutto.')}
     ${v('Taccuino', 'Per i versi al volo: si appuntano e poi si portano in fondo alla pagina aperta con un tocco.')}
     ${v('Parole', 'Toccando una parola si apre la sua scheda: alternative scritte da te, sinonimi suggeriti, rime. Toccare un’alternativa la prova nel verso; la parola tolta resta in scheda.')}
     ${v('Misura', 'A margine di ogni verso c’è il numero delle sillabe metriche e, se il verso rima, la lettera dello schema. Toccando il numero si vedono sillabe e accenti, si separano o riuniscono le vocali che si incontrano, si corregge l’accento di una parola e si tengono da parte altre stesure del verso (segnate da un punto).')}
@@ -790,6 +790,17 @@ $('conta').onclick = () => salvaOra().then(() => apriMiniature());
 $('m-scrivi').onclick = () => impostaModo('scrivi');
 $('m-parole').onclick = () => salvaOra().then(() => impostaModo('parole'));
 $('m-stesure').onclick = () => salvaOra().then(apriStesure);
+// schermo pieno: resta solo il testo
+function soloTesto(si: boolean) {
+  document.body.classList.toggle('solo-testo', si);
+  const b = $('b-pieno'); b.textContent = si ? '×' : '⤢'; b.setAttribute('aria-label', si ? 'Esci dallo schermo pieno' : 'Schermo pieno');
+  if (si) { if (modo !== 'scrivi') impostaModo('scrivi'); document.documentElement.requestFullscreen?.().catch(() => {}); editor.focus(); }
+  else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  editor.requestMeasure();
+}
+$('b-pieno').onclick = () => soloTesto(!document.body.classList.contains('solo-testo'));
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('foglio').hidden && document.body.classList.contains('solo-testo')) soloTesto(false); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('solo-testo')) soloTesto(false); });
 $('m-lettore').onclick = () => salvaOra().then(() => apriLettore());
 $('m-ascolta').onclick = () => {
   const b = $('m-ascolta');

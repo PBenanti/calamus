@@ -2,9 +2,11 @@
 // Lavora per regole; un lessico di eccezioni (e quello personale dell'autore) le corregge.
 
 const ACC = 'àèéìíòóùú';
-const VOC = 'aeiou' + ACC;
+const DIERESI = 'ïü';                       // la dieresi segnata dall'autore: la vocale fa sillaba a sé (grazïosa)
+const VOC = 'aeiou' + ACC + DIERESI;
 const èVoc = (c?: string) => !!c && VOC.includes(c);
-const min = (s: string) => s.toLocaleLowerCase('it');
+const CIRC: Record<string, string> = { â: 'a', ê: 'e', î: 'i', ô: 'o', û: 'u', ä: 'a', ë: 'e', ö: 'o' };
+const min = (s: string) => s.toLocaleLowerCase('it').replace(/[âêîôûäëö]/g, c => CIRC[c]);   // côr, amâro: segni grafici senza peso metrico
 
 /** Voce di lessico: ruoli delle lettere vocaliche (N nucleo, G semivocale, S muta) e accento contato dalla fine (1 = ultima). */
 export interface Voce { ruoli?: string; daFine?: number }
@@ -17,7 +19,7 @@ export function ruoli(parola: string): string {
   for (let k = 0; k < L.length; k++) {
     const c = L[k]; if (!èVoc(c)) continue;
     const p = L[k - 1], n = L[k + 1], pv = èVoc(p), nv = èVoc(n);
-    if (ACC.includes(c) || 'aeo'.includes(c)) { out += 'N'; continue; }
+    if (ACC.includes(c) || DIERESI.includes(c) || 'aeo'.includes(c)) { out += 'N'; continue; }
     if (c === 'u') {
       if (p === 'q' || (p === 'g' && nv)) out += 'G';
       else if (nv) out += corta ? 'N' : n === 'i' && !pv ? 'N' : 'G';      // lui, cui, altrui: u nucleo

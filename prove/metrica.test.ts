@@ -65,5 +65,21 @@ const sonettoAMeta = controlla(forma('sonetto'), strofe(testoDi('Petrarca, Canzo
 if (sonettoAMeta.sintesi === 'mancano 8 versi') formeGiuste++; else console.log('  sonetto a metà:', sonettoAMeta.sintesi, sonettoAMeta.note);
 const haiku = controlla(forma('haiku'), strofe('Il vecchio stagno\nuna rana si tuffa\nrumore d\'acqua'));
 if (haiku.inRegola) formeGiuste++; else console.log('  haiku:', haiku.sintesi, haiku.note);
-console.log(`Guide delle forme: ${formeGiuste}/${casi.length + 2} casi`);
-if (formeGiuste < casi.length + 2) process.exitCode = 1;
+// Ballata minore: Poliziano, «I' mi trovai, fanciulle», ripresa e prima stanza.
+const ballata = `I' mi trovai, fanciulle, un bel mattino
+di mezzo maggio in un verde giardino.
+
+Eran d'intorno violette e gigli
+fra l'erba verde, e vaghi fior novelli
+azzurri gialli candidi e vermigli:
+ond'io porsi la mano a côr di quelli
+per adornar e' mie' biondi capelli
+e cinger di grillanda el vago crino.`;
+const b1 = controlla(forma('ballata'), strofe(ballata));
+if (b1.inRegola && b1.sintesi.startsWith('minore')) formeGiuste++; else console.log('  ballata di Poliziano:', b1.sintesi, b1.note);
+const b2 = controlla(forma('ballata'), strofe(ballata.replace('el vago crino', 'el vago viso')));
+if (!b2.inRegola && b2.note.some(n => n.includes('riprendere la rima'))) formeGiuste++; else console.log('  ballata guastata:', b2.sintesi, b2.note);
+const b3 = controlla(forma('ballata'), strofe(ballata.split('\n\n')[0]));
+if (b3.sintesi === 'minore, manca la prima stanza') formeGiuste++; else console.log('  sola ripresa:', b3.sintesi);
+console.log(`Guide delle forme: ${formeGiuste}/${casi.length + 5} casi`);
+if (formeGiuste < casi.length + 5) process.exitCode = 1;

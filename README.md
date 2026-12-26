@@ -9,7 +9,8 @@ I testi restano sul dispositivo e, dopo l'accesso, si sincronizzano con Firestor
 Le cinque tappe del piano sono costruite. Fatti: quaderno, taccuino, parole-etichetta, indice, esportazione, sincronia;
 misura del verso a margine, scansione con sinalefi e accenti correggibili;
 rime colorate, schema della strofa, rimario con assonanze e consonanze, sinonimi suggeriti,
-guide delle forme chiuse (sonetto, terzine, ottava, sesta rima, sestina, quartine, distici, haiku).
+guide delle forme chiuse (sonetto, terzine, ottava, sesta rima, sestina, ballata, quartine, distici, haiku),
+schermo pieno per scrivere.
 Miniature delle pagine con selezione multipla e cestino; varianti per verso, cronologia delle stesure,
 sillogi, esportazione in testo, Word e stampa (PDF), lettura ad alta voce.
 Lettore critico e descrittore da foto, spenti in partenza: usano l'API di Anthropic con una chiave che resta

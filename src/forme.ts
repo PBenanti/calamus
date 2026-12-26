@@ -9,7 +9,7 @@ export interface Forma {
   strofa?: number;              // forma a strofe ripetute: versi di ogni strofa
   misure?: number | number[];   // misura di tutti i versi, o di ciascun verso della strofa
   schemi?: string[];            // schemi ammessi: dell'intera poesia se fissa, di ogni strofa se ripetuta
-  speciale?: 'terzarima' | 'sestina';
+  speciale?: 'terzarima' | 'sestina' | 'ballata';
 }
 
 const TERZINE = ['CDCDCD', 'CDECDE', 'CDEDCE', 'CDECED', 'CDCCDC', 'CDEEDC', 'CDEDEC'];
@@ -22,6 +22,8 @@ export const FORME: Forma[] = [
   { id: 'sestarima', nome: 'sesta rima', descrizione: 'Strofe di sei endecasillabi: quattro a rima alternata e un distico (ABABCC).', strofa: 6, misure: 11, schemi: ['ABABCC'] },
   { id: 'sestina', nome: 'sestina lirica', descrizione: 'Sei strofe di sei endecasillabi senza rima, che ripetono le stesse sei parole finali in ordine ruotato (6‑1‑5‑2‑4‑3); in coda un congedo di tre versi.',
     strofe: [6, 6, 6, 6, 6, 6, 3], misure: 11, speciale: 'sestina' },
+  { id: 'ballata', nome: 'ballata', descrizione: 'Una ripresa di uno‑quattro versi, poi stanze fatte di due piedi sulle stesse rime e di una volta lunga quanto la ripresa, che ne riprende l’ultima rima. Endecasillabi e settenari. Ripresa e stanze vanno separate da una riga bianca.',
+    speciale: 'ballata' },
   { id: 'quartine', nome: 'quartine', descrizione: 'Strofe di quattro versi a rima alternata (ABAB), incrociata (ABBA) o baciata (AABB).', strofa: 4, schemi: ['ABAB', 'ABBA', 'AABB'] },
   { id: 'distici', nome: 'distici a rima baciata', descrizione: 'Coppie di versi che rimano tra loro (AA BB CC…).', strofa: 2, schemi: ['AA'] },
   { id: 'haiku', nome: 'haiku', descrizione: 'Tre versi di cinque, sette e cinque sillabe, senza rima.', strofe: [3], misure: [5, 7, 5] },
@@ -46,11 +48,47 @@ function migliore(versi: Verso[], schemi: string[]) {
   return schemi.map(s => ({ s, ...controllaSchema(versi, s) })).sort((a, b) => a.errori.length - b.errori.length)[0];
 }
 
+/** Ballata: la struttura non è fissa, si ricava dalla ripresa (la prima strofa) e si verifica su ogni stanza. */
+function controllaBallata(strofe: Verso[][]): Esito {
+  const note: string[] = []; const righe = new Set<number>(); const tutti = strofe.flat();
+  const num = new Map(tutti.map((v, i) => [v, i + 1]));
+  const segna = (v: Verso, testo: string) => { note.push(`Verso ${num.get(v)}: ${testo}`); righe.add(v.riga); };
+  for (const v of tutti) if (v.misura !== 11 && v.misura !== 7) segna(v, `${v.misura} sillabe; la ballata alterna endecasillabi e settenari.`);
+  const rip = strofe[0], r = rip.length, chiusa = rip[r - 1];
+  const tipo = ['', 'piccola', 'minore', 'mezzana', 'grande'][r] ?? 'stravagante';
+  let manca = '';
+  if (strofe.length === 1) manca = tutti.length > 4 ? 'separa con una riga bianca la ripresa dalle stanze' : 'manca la prima stanza';
+  const lunghezze = new Set<number>();
+  strofe.slice(1).forEach((s, k) => {
+    const ultima = k === strofe.length - 2, corpo = s.length - r;
+    if (corpo < 4 || corpo % 2) {
+      if (ultima && s.length < r + 4) manca = `la ${ord(k + 1)} stanza ha ${plur(s.length, 'verso', 'versi')}: ne servono almeno ${r + 4}`;
+      else note.push(`La ${ord(k + 1)} stanza ha ${plur(s.length, 'verso', 'versi')}: tolta la volta di ${r}, i due piedi devono avere lo stesso numero di versi, almeno due ciascuno.`);
+      return;
+    }
+    lunghezze.add(s.length);
+    const p = corpo / 2, p1 = s.slice(0, p), p2 = s.slice(p, 2 * p), volta = s.slice(2 * p);
+    const r1 = new Set(p1.map(v => v.rima)), r2 = new Set(p2.map(v => v.rima));
+    p2.forEach(v => { if (!r1.has(v.rima)) segna(v, `nel secondo piede esce in «‑${v.rima}», rima che il primo piede non ha.`); });
+    p1.forEach(v => { if (!r2.has(v.rima)) segna(v, `la rima «‑${v.rima}» del primo piede non torna nel secondo.`); });
+    const fine = volta[volta.length - 1];
+    if (fine.rima !== chiusa.rima) segna(fine, `l’ultimo verso della volta deve riprendere la rima «‑${chiusa.rima}» che chiude la ripresa, ma esce in «‑${fine.rima}».`);
+    if (r > 1 && volta[0].rima !== p2[p - 1].rima) segna(volta[0], `di norma il primo verso della volta rima con l’ultimo del secondo piede («‑${p2[p - 1].rima}»).`);
+  });
+  if (lunghezze.size > 1) note.push('Le stanze non hanno tutte lo stesso numero di versi.');
+  const difetti = note.length;
+  const sintesi = [tipo, manca, difetti ? plur(difetti, 'punto da rivedere', 'punti da rivedere') : ''].filter(Boolean).join(', ') + (!manca && !difetti ? ', in regola' : '');
+  if (manca) note.unshift(manca[0].toUpperCase() + manca.slice(1) + '.');
+  note.unshift(`Ripresa di ${plur(r, 'verso', 'versi')}: ballata ${tipo}.`);
+  return { sintesi, inRegola: !manca && !difetti, note, righe };
+}
+
 export function controlla(forma: Forma, strofeScritte: Verso[][]): Esito {
   const note: string[] = []; const righe = new Set<number>();
   const tutti = strofeScritte.flat(); const n = tutti.length;
   const num = new Map(tutti.map((v, i) => [v, i + 1]));
   if (!n) return { sintesi: 'pagina bianca', inRegola: false, note: ['Nessun verso ancora.'], righe };
+  if (forma.speciale === 'ballata') return controllaBallata(strofeScritte);
   // se la forma ha strofe fisse e la poesia è scritta di seguito, la si divide idealmente
   let strofe = strofeScritte;
   if (forma.strofe && strofeScritte.length === 1) { strofe = []; let k = 0; for (const s of forma.strofe) { if (k < n) strofe.push(tutti.slice(k, k + s)); k += s; } if (k < n) strofe.push(tutti.slice(k)); }
