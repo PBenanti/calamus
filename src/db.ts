@@ -6,7 +6,9 @@ export interface Poesia {
   id: string; titolo: string; testo: string; ordine: number;
   creata: number; modificata: number; schede: Scheda[];
   rev: string;          // cambia a ogni salvataggio: serve alla sincronia per riconoscere i conflitti
-  stesure?: { quando: number; testo: string }[]; // predisposto per la cronologia (tappa 4)
+  stesure?: { quando: number; testo: string; titolo?: string }[]; // cronologia: stati precedenti della pagina
+  varianti?: Record<string, string[]>; // per verso (testo del verso): versi alternativi tenuti da parte
+  silloge?: string;     // nome della raccolta a cui la pagina appartiene
   forma?: string;       // forma chiusa scelta come guida (sonetto, terzine…); assente = verso libero
   metrica?: Record<string, number[]>; // per verso: incontri vocalici che l'autore non vuole fusi (dialefi)
   sincronizzata?: string; // ultima rev condivisa con Firestore (solo locale)

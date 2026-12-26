@@ -6,11 +6,13 @@ I testi restano sul dispositivo e, dopo l'accesso, si sincronizzano con Firestor
 
 ## Stato
 
-Tappa 3 di 5. Fatti: quaderno, taccuino, parole-etichetta, indice, esportazione, sincronia;
+Tappa 4 di 5. Fatti: quaderno, taccuino, parole-etichetta, indice, esportazione, sincronia;
 misura del verso a margine, scansione con sinalefi e accenti correggibili;
 rime colorate, schema della strofa, rimario con assonanze e consonanze, sinonimi suggeriti,
 guide delle forme chiuse (sonetto, terzine, ottava, sesta rima, sestina, quartine, distici, haiku).
-In arrivo: varianti e DOCX (tappa 4), lettore critico e descrittore da foto (5).
+Miniature delle pagine con selezione multipla e cestino; varianti per verso, cronologia delle stesure,
+sillogi, esportazione in testo, Word e stampa (PDF), lettura ad alta voce.
+In arrivo: lettore critico e descrittore da foto (tappa 5).
 
 ## Metrica
 

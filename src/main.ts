@@ -5,6 +5,7 @@ import { scandisci, analizza, ultimaParola, vocaliDi, consonantiDi, type Lessico
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { tutti, salva, nuovoId, soloMemoria, SCHEMA, type Poesia, type Frammento } from './db';
 import { config } from './firebase-config';
+import { creaDocx, stampa, leggi, zitto, staLeggendo, type Brano } from './uscite';
 import { FORME, controlla, type Esito, type Verso } from './forme';
 import { scomponi, scheda, aggiungi, togli, sostituisci, sospese, type Pezzo } from './parole';
 
@@ -117,7 +118,8 @@ const margine = gutter({
   class: 'cm-misura',
   lineMarker(view, riga) {
     const n = view.state.doc.lineAt(riga.from).number - 1; const r = schemaDi(view.state.doc.toString())[n];
-    return r?.misura ? new Misura(r.misura + (r.incerta ? '?' : '') + (r.colore >= 0 ? ' ' + r.lettera : ''), !!esitoForma()?.righe.has(n)) : null;
+    const haVarianti = !!corrente()?.varianti?.[view.state.doc.lineAt(riga.from).text.trim()]?.length;
+    return r?.misura ? new Misura((haVarianti ? '• ' : '') + r.misura + (r.incerta ? '?' : '') + (r.colore >= 0 ? ' ' + r.lettera : ''), !!esitoForma()?.righe.has(n)) : null;
   },
   lineMarkerChange: u => u.docChanged || u.transactions.some(t => t.annotation(Aggiorna)),
   domEventHandlers: { mousedown(view, riga) { apriScansione(view.state.doc.lineAt(riga.from).number - 1); return true; } },
@@ -134,7 +136,14 @@ const editor = new EditorView({
       EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Testo della poesia' }),
       EditorView.updateListener.of(u => {
         if (!u.docChanged || silenzio) return;
-        corrente().testo = u.state.doc.toString();
+        const p = corrente(), nuovo = u.state.doc.toString();
+        if (Date.now() - p.modificata > 10 * 60e3) fissaStesura(p, p.modificata);   // si riprende dopo una pausa: lo stato di prima resta in cronologia
+        if (p.varianti) {                                                              // un solo verso ritoccato: le sue varianti lo seguono
+          const a = p.testo.split('\n'), b = nuovo.split('\n');
+          if (a.length === b.length) { const d = a.flatMap((x, i) => x !== b[i] ? [i] : []);
+            if (d.length === 1) { const da = a[d[0]].trim(), verso = b[d[0]].trim(); if (p.varianti[da] && verso && !p.varianti[verso]) { p.varianti[verso] = p.varianti[da]; delete p.varianti[da]; } } }
+        }
+        p.testo = nuovo;
         programmaSalvataggio(); aggiornaPiede();
       }),
     ],
@@ -146,6 +155,12 @@ function aggiornaPiede() {
   const r = riepilogo(p.testo); const f = FORME.find(x => x.id === p.forma); const e = esitoForma();
   const schema = r.includes('·') ? r.split(' · ').pop()! : /^[A-Zx ]+$/.test(r) ? r : '';
   $('piede').textContent = (f && e ? `${f.nome}: ${e.sintesi}${schema ? ' · ' + schema : ''}` : r || 'forma libera') + ' — ' + data(p.modificata);
+}
+function fissaStesura(p: Poesia, quando = Date.now()): boolean {
+  if (!p.testo.trim() || p.stesure?.at(-1)?.testo === p.testo) return false;
+  (p.stesure ??= []).push({ quando, testo: p.testo, titolo: p.titolo });
+  if (p.stesure.length > 40) p.stesure.splice(0, p.stesure.length - 40);
+  return true;
 }
 function programmaSalvataggio() {
   $('stato').textContent = 'scrivo…';
@@ -360,8 +375,27 @@ function apriScansione(riga: number) {
       `<li><button data-g="${g.n}"><span>${esc(g.tra)}</span><small>${g.sinalefe ? 'sinalefe: una sillaba' : 'dialefe: due sillabe'} · tocca per cambiare</small></button></li>`).join('')}</ul>` : ''}
     ${parole.length ? `<h3>Accento delle parole</h3><p class="nota">Tocca la sillaba su cui cade l’accento: la correzione vale per tutto il quaderno.</p>
       <div class="accenti">${parole.map(a => `<span>${a.sill.map((t, i) => `<button class="${i === a.tonica ? 'tonica' : ''}" data-p="${esc(a.testo)}" data-d="${a.sill.length - i}">${esc(t)}</button>`).join('')}</span>`).join('')}</div>` : ''}
+    <h3>Varianti del verso</h3>
+    ${(p.varianti?.[chiave] ?? []).length ? `<ul class="elenco">${p.varianti![chiave].map((v, i) => `<li><button data-v="${i}"><span>${esc(v)}</span><small>${misuraDi(v).misura} sillabe · tocca per metterla nel testo</small></button><button class="rosso" data-vx="${i}" aria-label="Scarta la variante">×</button></li>`).join('')}</ul>` : '<p class="nota">Nessuna variante. Scrivine una qui sotto: il verso nel testo non cambia finché non la scegli.</p>'}
+    <form class="fila" id="f-var"><input id="i-var" placeholder="Un’altra stesura di questo verso" autocomplete="off" enterkeyhint="done"><button class="pieno">Tieni</button></form>
     <div class="fila">${ultimaParola(verso) ? `<button class="bordo" id="b-rime">Rime di «${esc(ultimaParola(verso)!)}»</button>` : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
   if (ultimaParola(verso)) $('b-rime').onclick = () => apriRimario(ultimaParola(verso)!, ultimaParola(verso)!, () => apriScansione(riga));
+  $<HTMLFormElement>('f-var').onsubmit = async e => {
+    e.preventDefault(); const t = $<HTMLInputElement>('i-var').value.trim(); if (!t || t === chiave) return;
+    const l = ((p.varianti ??= {})[chiave] ??= []); if (!l.includes(t)) l.push(t);
+    await salvaOra(); rinfrescaMargine(); apriScansione(riga);
+  };
+  $('foglio').querySelectorAll<HTMLElement>('[data-v]').forEach(b => b.onclick = async () => {
+    const l = p.varianti![chiave]; const scelta = l[+b.dataset.v!]; const righe = p.testo.split('\n');
+    righe[riga] = (verso.match(/^\s*/)?.[0] ?? '') + scelta; p.testo = righe.join('\n');
+    delete p.varianti![chiave]; p.varianti![scelta.trim()] = [chiave, ...l.filter(x => x !== scelta)];   // il verso tolto resta tra le varianti
+    silenzio = true; editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: p.testo } }); silenzio = false;
+    await salvaOra(); rinfrescaMargine(); apriScansione(riga);
+  });
+  $('foglio').querySelectorAll<HTMLElement>('[data-vx]').forEach(b => b.onclick = async () => {
+    const l = p.varianti![chiave]; l.splice(+b.dataset.vx!, 1); if (!l.length) delete p.varianti![chiave];
+    await salvaOra(); rinfrescaMargine(); apriScansione(riga);
+  });
   $('foglio').querySelectorAll<HTMLElement>('[data-g]').forEach(b => b.onclick = async () => {
     const n = +b.dataset.g!; p.metrica ??= {}; const d = new Set(p.metrica[chiave] ?? []);
     const g = s.giunture[n]; if (g.sinalefe) d.add(n); else d.delete(n);
@@ -389,39 +423,97 @@ function apriForma() {
   $('chiudi').onclick = chiudiFoglio;
 }
 
+// ---------- stesure ----------
+const ora = (t: number) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+function apriStesure() {
+  const p = corrente(); const st = [...(p.stesure ?? [])].map((x, i) => ({ ...x, i })).reverse();
+  const versi = new Set(p.testo.split('\n').map(x => x.trim()));
+  const sospese = Object.entries(p.varianti ?? {}).filter(([k]) => !versi.has(k));
+  apriFoglio(`<h2>Stesure</h2>
+    <p class="nota">Calamus conserva lo stato della pagina ogni volta che riprendi a scrivere dopo una pausa. Puoi anche fissarlo tu.</p>
+    <div class="fila" style="margin:0 0 .5rem"><button class="pieno" id="s-fissa">Fissa la stesura attuale</button></div>
+    ${st.length ? `<ul class="elenco">${st.map(x => `<li><button data-s="${x.i}"><span>${ora(x.quando)}</span><small>${x.testo.split('\n').filter(l => l.trim()).length} versi · ${esc(x.testo.split('\n').find(l => l.trim()) ?? '')}</small></button></li>`).join('')}</ul>` : '<p class="nota">Ancora nessuna stesura conservata.</p>'}
+    ${sospese.length ? `<h3>Varianti in sospeso</h3><p class="nota">Versi tenuti da parte il cui verso d’origine non è più nel testo.</p><ul class="elenco">${sospese.map(([k, v]) => `<li><button disabled><span>${v.map(esc).join('<br>')}</span><small>da: ${esc(k)}</small></button><button class="rosso" data-sx="${esc(k)}">Scarta</button></li>`).join('')}</ul>` : ''}
+    <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
+  $('s-fissa').onclick = async () => { const fatto = fissaStesura(p); await salvaOra(); apriStesure(); if (!fatto) avvisa('La stesura attuale è già conservata.'); };
+  $('foglio').querySelectorAll<HTMLElement>('[data-s]').forEach(b => b.onclick = () => {
+    const x = p.stesure![+b.dataset.s!];
+    apriFoglio(`<h2>Stesura del ${ora(x.quando)}</h2><pre class="anteprima">${esc(x.testo)}</pre>
+      <div class="fila"><button class="pieno" id="s-rip">Ripristina questa stesura</button><button class="bordo" id="indietro">Indietro</button></div>`);
+    $('indietro').onclick = apriStesure;
+    $('s-rip').onclick = async () => { fissaStesura(p); p.testo = x.testo; mostra(); await salvaOra(); chiudiFoglio(); avvisa('Stesura ripristinata. Quella di prima resta in cronologia.'); };
+  });
+  $('foglio').querySelectorAll<HTMLElement>('[data-sx]').forEach(b => b.onclick = async () => { delete p.varianti![b.dataset.sx!]; await salvaOra(); apriStesure(); });
+  $('chiudi').onclick = chiudiFoglio;
+}
+
 // ---------- miniature ----------
 const èVuota = (p: Poesia) => !p.titolo.trim() && !p.testo.trim();
-function apriMiniature(selezione = false, scelte = new Set<string>()) {
-  const carta = (p: Poesia, i: number) => `<button class="mini${i === qui ? ' aperta' : ''}${scelte.has(p.id) ? ' scelta' : ''}" data-id="${p.id}" data-i="${i}" aria-label="Pagina ${i + 1}${p.titolo ? ': ' + esc(p.titolo) : ''}"${selezione ? ` aria-pressed="${scelte.has(p.id)}"` : ''}>
+function apriMiniature(selezione = false, scelte = new Set<string>(), filtro = '') {
+  const sillogi = [...new Set(poesie.map(p => p.silloge).filter(Boolean))] as string[];
+  const viste = filtro ? poesie.filter(p => p.silloge === filtro) : poesie;
+  const cestino = arch.poesie.filter(p => p.via && !èVuota(p));
+  const ancora = (sel = selezione, sc = scelte, f = filtro) => { const y = $('foglio').scrollTop; apriMiniature(sel, sc, f); $('foglio').scrollTop = y; };
+  const carta = (p: Poesia) => { const i = poesie.indexOf(p); return `<button class="mini${i === qui ? ' aperta' : ''}${scelte.has(p.id) ? ' scelta' : ''}" data-id="${p.id}" data-i="${i}" aria-label="Pagina ${i + 1}${p.titolo ? ': ' + esc(p.titolo) : ''}"${selezione ? ` aria-pressed="${scelte.has(p.id)}"` : ''}>
       ${selezione ? '<i class="spunta" aria-hidden="true"></i>' : ''}
-      <b>${esc(p.titolo) || '&nbsp;'}</b><span>${esc(p.testo.split('\n').slice(0, 14).join('\n')) || (èVuota(p) ? '<em>pagina bianca</em>' : '')}</span><small>${i + 1}</small></button>`;
-  apriFoglio(`<div class="testata"><h2>${selezione ? `${scelte.size} ${scelte.size === 1 ? 'pagina scelta' : 'pagine scelte'}` : `Pagine (${poesie.length})`}</h2>
+      <b>${esc(p.titolo) || '&nbsp;'}</b><span>${esc(p.testo.split('\n').slice(0, 14).join('\n')) || (èVuota(p) ? '<em>pagina bianca</em>' : '')}</span><small>${i + 1}${p.silloge && !filtro ? ' · ' + esc(p.silloge) : ''}</small></button>`; };
+  const una = scelte.size === 1 ? poesie.find(p => scelte.has(p.id)) : undefined;
+  apriFoglio(`<div class="testata"><h2>${selezione ? `${scelte.size} ${scelte.size === 1 ? 'pagina scelta' : 'pagine scelte'}` : `Pagine (${viste.length})`}</h2>
       <button class="bordo" id="m-sel">${selezione ? 'Fine' : 'Seleziona'}</button></div>
-    ${selezione ? `<div class="fila" style="margin:0 0 .6rem"><button class="bordo" id="m-tutte">Tutte</button><button class="bordo" id="m-vuote">Le bianche</button><button class="bordo" id="m-nessuna">Nessuna</button></div>`
+    ${sillogi.length ? `<div class="sillogi"><button data-sil=""${!filtro ? ' class="attiva"' : ''}>Tutte</button>${sillogi.map(n => `<button data-sil="${esc(n)}"${filtro === n ? ' class="attiva"' : ''}>${esc(n)}</button>`).join('')}</div>` : ''}
+    ${selezione ? `<div class="fila strumenti"><button class="bordo" id="m-tutte">Tutte</button><button class="bordo" id="m-vuote">Le bianche</button><button class="bordo" id="m-nessuna">Nessuna</button>
+      <button class="bordo" id="m-prima"${una ? '' : ' disabled'} aria-label="Sposta prima">◀ Sposta</button><button class="bordo" id="m-dopo"${una ? '' : ' disabled'} aria-label="Sposta dopo">Sposta ▶</button>
+      <button class="bordo" id="m-sil"${scelte.size ? '' : ' disabled'}>Silloge…</button></div>`
       : '<p class="nota">Tocca una pagina per aprirla.</p>'}
-    <div class="griglia">${poesie.map(carta).join('')}</div>
-    <div class="fila fissa">${selezione ? `<button class="pieno rosso-pieno" id="m-via"${scelte.size ? '' : ' disabled'}>Elimina${scelte.size ? ' ' + scelte.size : ''}</button>` : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
+    <div class="griglia">${viste.map(carta).join('')}</div>
+    <div class="fila fissa">${selezione ? `<button class="pieno rosso-pieno" id="m-via"${scelte.size ? '' : ' disabled'}>Elimina${scelte.size ? ' ' + scelte.size : ''}</button>` : cestino.length ? `<button class="bordo" id="m-cestino">Cestino (${cestino.length})</button>` : ''}<button class="bordo" id="chiudi">Chiudi</button></div>`);
   $('foglio').classList.add('alto');
-  $('m-sel').onclick = () => apriMiniature(!selezione);
+  $('m-sel').onclick = () => apriMiniature(!selezione, new Set(), filtro);
+  $('foglio').querySelectorAll<HTMLElement>('[data-sil]').forEach(b => b.onclick = () => apriMiniature(selezione, new Set(), b.dataset.sil!));
   $('foglio').querySelectorAll<HTMLElement>('.mini').forEach(b => b.onclick = () => {
     if (!selezione) { chiudiFoglio(); vai(+b.dataset.i!); return; }
-    const id = b.dataset.id!; if (scelte.has(id)) scelte.delete(id); else scelte.add(id);
-    const y = $('foglio').scrollTop; apriMiniature(true, scelte); $('foglio').scrollTop = y;
+    const id = b.dataset.id!; if (scelte.has(id)) scelte.delete(id); else scelte.add(id); ancora();
   });
+  const tocca = async (p: Poesia) => { p.rev = nuovoId(); p.modificata = Date.now(); await salva('poesie', p); sinc?.manda('poesie', p); };
+  if (!selezione && cestino.length) $('m-cestino').onclick = () => {
+    apriFoglio(`<h2>Cestino</h2><p class="nota">Pagine eliminate. Restano qui finché non le riprendi.</p>
+      <ul class="elenco">${cestino.map(p => `<li><button disabled><span>${esc(p.titolo || p.testo.split('\n').find(l => l.trim()) || '')}</span><small>eliminata il ${data(p.modificata)}</small></button><button data-rip="${p.id}">Riprendi</button></li>`).join('')}</ul>
+      <div class="fila"><button class="bordo" id="indietro">Indietro</button></div>`);
+    $('indietro').onclick = () => apriMiniature(false, new Set(), filtro);
+    $('foglio').querySelectorAll<HTMLElement>('[data-rip]').forEach(b => b.onclick = async () => { const p = arch.poesie.find(x => x.id === b.dataset.rip)!; delete p.via; await tocca(p); vista(); mostra(); apriMiniature(false, new Set(), filtro); });
+  };
   if (selezione) {
-    $('m-tutte').onclick = () => apriMiniature(true, new Set(poesie.map(p => p.id)));
-    $('m-vuote').onclick = () => apriMiniature(true, new Set(poesie.filter(èVuota).map(p => p.id)));
-    $('m-nessuna').onclick = () => apriMiniature(true);
+    $('m-tutte').onclick = () => apriMiniature(true, new Set(viste.map(p => p.id)), filtro);
+    $('m-vuote').onclick = () => apriMiniature(true, new Set(viste.filter(èVuota).map(p => p.id)), filtro);
+    $('m-nessuna').onclick = () => apriMiniature(true, new Set(), filtro);
+    const sposta = async (verso: number) => {
+      if (!una) return; const i = viste.indexOf(una), altra = viste[i + verso]; if (!altra) return;
+      const aperta = corrente().id; [una.ordine, altra.ordine] = [altra.ordine, una.ordine]; await tocca(una); await tocca(altra);
+      vista(); qui = Math.max(0, poesie.findIndex(p => p.id === aperta)); mostra(); ancora();
+    };
+    $('m-prima').onclick = () => sposta(-1); $('m-dopo').onclick = () => sposta(1);
+    $('m-sil').onclick = () => {
+      const scelteOra = poesie.filter(p => scelte.has(p.id));
+      apriFoglio(`<h2>Silloge per ${scelteOra.length} ${scelteOra.length === 1 ? 'pagina' : 'pagine'}</h2>
+        ${sillogi.length ? `<ul class="elenco">${sillogi.map(n => `<li><button data-n="${esc(n)}"><span>${esc(n)}</span></button></li>`).join('')}</ul>` : ''}
+        <form class="fila" id="f-sil"><input id="i-sil" placeholder="Nome di una nuova silloge" autocomplete="off" enterkeyhint="done"><button class="pieno">Crea</button></form>
+        <div class="fila"><button class="bordo" id="s-togli">Togli dalla silloge</button><button class="bordo" id="indietro">Indietro</button></div>`);
+      const assegna = async (nome: string) => { for (const p of scelteOra) { if (nome) p.silloge = nome; else delete p.silloge; await tocca(p); } apriMiniature(false, new Set(), nome && filtro ? nome : filtro && sillogi.includes(filtro) ? filtro : ''); };
+      $('foglio').querySelectorAll<HTMLElement>('[data-n]').forEach(b => b.onclick = () => assegna(b.dataset.n!));
+      $<HTMLFormElement>('f-sil').onsubmit = e => { e.preventDefault(); const n = $<HTMLInputElement>('i-sil').value.trim(); if (n) assegna(n); };
+      $('s-togli').onclick = () => assegna('');
+      $('indietro').onclick = () => apriMiniature(true, scelte, filtro);
+    };
     $('m-via').onclick = async () => {
       const b = $('m-via');
       if (!b.dataset.conferma) { b.dataset.conferma = '1'; b.textContent = `Conferma: elimina ${scelte.size} ${scelte.size === 1 ? 'pagina' : 'pagine'}`; return; }
       const tolte = poesie.filter(p => scelte.has(p.id)); const aperta = corrente()?.id;
-      const segna = async (via: boolean) => { for (const p of tolte) { if (via) p.via = true; else delete p.via; p.rev = nuovoId(); p.modificata = Date.now(); await salva('poesie', p); sinc?.manda('poesie', p); } };
+      const segna = async (via: boolean) => { for (const p of tolte) { if (via) p.via = true; else delete p.via; await tocca(p); } };
       await segna(true); vista();
       if (!poesie.length) { const n = nuovaPoesia(); arch.poesie.push(n); await salva('poesie', n); sinc?.manda('poesie', n); vista(); }
       if (!poesie.some(p => p.id === aperta)) qui = Math.min(qui, poesie.length - 1);
       mostra(); chiudiFoglio();
-      avvisa(`${tolte.length} ${tolte.length === 1 ? 'pagina eliminata' : 'pagine eliminate'}.`, { etichetta: 'Annulla', fai: async () => { await segna(false); vista(); mostra(); } });
+      avvisa(`${tolte.length} ${tolte.length === 1 ? 'pagina eliminata' : 'pagine eliminate'}. Le ritrovi nel cestino.`, { etichetta: 'Annulla', fai: async () => { await segna(false); vista(); mostra(); } });
     };
   }
   $('chiudi').onclick = chiudiFoglio;
@@ -486,11 +578,11 @@ function apriTaccuino() {
 }
 
 // ---------- esportazione ----------
-const testoPoesia = (p: Poesia) => (p.titolo ? p.titolo + '\n\n' : '') + p.testo.replace(/\s+$/, '') + '\n';
+const testoPoesia = (p: Brano) => (p.titolo ? p.titolo + '\n\n' : '') + p.testo.replace(/\s+$/, '') + '\n';
 const nomeFile = (s: string) => (s || 'poesia').normalize('NFC').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60) || 'poesia';
 
-async function consegna(nome: string, contenuto: string, tipo = 'text/plain') {
-  const file = new File([contenuto], nome, { type: tipo + ';charset=utf-8' });
+async function consegna(nome: string, contenuto: string | Blob, tipo = 'text/plain') {
+  const file = typeof contenuto === 'string' ? new File([contenuto], nome, { type: tipo + ';charset=utf-8' }) : new File([contenuto], nome, { type: tipo });
   try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: nome }); return; } }
   catch (e) { if ((e as Error).name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nome; a.click();
@@ -498,18 +590,32 @@ async function consegna(nome: string, contenuto: string, tipo = 'text/plain') {
 }
 
 function apriEsporta() {
-  apriFoglio(`<h2>Esporta</h2><ul class="elenco">
-    <li><button id="e-una"><span>Questa poesia</span><small>file di testo</small></button></li>
+  const p = corrente(); const oggi = new Date().toISOString().slice(0, 10);
+  const insiemi: { id: string; nome: string; file: string; brani: Brano[]; fronte?: string }[] = [
+    { id: 'una', nome: 'Questa poesia', file: nomeFile(p.titolo || p.testo.split('\n')[0]), brani: [p] }];
+  if (p.silloge) insiemi.push({ id: 'sil', nome: `La silloge «${p.silloge}»`, file: nomeFile(p.silloge), brani: poesie.filter(x => x.silloge === p.silloge && !èVuota(x)), fronte: p.silloge });
+  insiemi.push({ id: 'tutte', nome: 'Tutto il quaderno', file: `Calamus ${oggi}`, brani: poesie.filter(x => !èVuota(x)) });
+  apriFoglio(`<h2>Esporta</h2>
+    ${insiemi.map(x => `<h3>${esc(x.nome)}${x.brani.length > 1 ? ` · ${x.brani.length} poesie` : ''}</h3>
+      <div class="fila tre"><button class="bordo" data-e="${x.id}:txt">Testo</button><button class="bordo" data-e="${x.id}:docx">Word</button><button class="bordo" data-e="${x.id}:pdf">Stampa o PDF</button></div>`).join('')}
+    <p class="nota">Il file Word è in Garamond, A4, una poesia per pagina. Per il PDF scegli «Stampa», poi il salvataggio in PDF del dispositivo.</p>
+    <h3>Altro</h3><ul class="elenco">
     <li><button id="e-copia"><span>Copia questa poesia negli appunti</span></button></li>
-    <li><button id="e-tutte"><span>Tutto il quaderno</span><small>un solo file di testo, una poesia dopo l'altra</small></button></li>
-    <li><button id="e-json"><span>Copia di sicurezza</span><small>poesie, alternative e appunti, da reimportare</small></button></li>
+    <li><button id="e-json"><span>Copia di sicurezza</span><small>poesie con alternative, varianti e stesure, appunti e accenti corretti: da reimportare</small></button></li>
     <li><button id="e-imp"><span>Ripristina da una copia di sicurezza</span></button></li></ul>
     <input type="file" id="i-imp" accept="application/json,.json" hidden>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
-  const p = corrente(); const oggi = new Date().toISOString().slice(0, 10);
-  $('e-una').onclick = () => consegna(nomeFile(p.titolo || p.testo.split('\n')[0]) + '.txt', testoPoesia(p));
+  $('foglio').querySelectorAll<HTMLElement>('[data-e]').forEach(b => b.onclick = async () => {
+    const [id, formato] = b.dataset.e!.split(':'); const x = insiemi.find(y => y.id === id)!;
+    if (!x.brani.length) { avvisa('Non c’è ancora nulla da esportare.'); return; }
+    if (formato === 'txt') return consegna(x.file + '.txt', x.brani.map(testoPoesia).join('\n\n* * *\n\n'));
+    if (formato === 'pdf') { chiudiFoglio(); return stampa(x.brani, x.fronte); }
+    const etichetta = b.textContent; b.textContent = 'Preparo…';
+    try { await consegna(x.file + '.docx', await creaDocx(x.brani, x.fronte), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }
+    catch { avvisa('Non sono riuscito a preparare il file Word. Riprova con la rete attiva.'); }
+    b.textContent = etichetta;
+  });
   $('e-copia').onclick = async () => { await navigator.clipboard.writeText(testoPoesia(p)); $('e-copia').querySelector('span')!.textContent = 'Copiata'; };
-  $('e-tutte').onclick = () => consegna(`Calamus ${oggi}.txt`, poesie.map(testoPoesia).join('\n\n* * *\n\n'));
   $('e-json').onclick = () => consegna(`Calamus ${oggi}.json`, JSON.stringify({ schema: SCHEMA, esportato: Date.now(), poesie, frammenti: [...frammenti, ...arch.frammenti.filter(f => f.id === ID_LESSICO)] }, (k, v) => k === 'sincronizzata' ? undefined : v, 1), 'application/json')
     .then(() => { try { localStorage.setItem('ultima-copia', String(Date.now())); } catch {} });
   $('e-imp').onclick = () => $('i-imp').click();
@@ -520,7 +626,7 @@ function apriEsporta() {
       for (const x of d.poesie ?? []) if (x.id && typeof x.testo === 'string' && !note.has(x.id)) { x.schede ??= []; x.rev ??= nuovoId(); delete x.sincronizzata; arch.poesie.push(x); await salva('poesie', x); sinc?.manda('poesie', x); n++; }
       const noti = new Set(arch.frammenti.map(x => x.id));
       for (const x of d.frammenti ?? []) if (x.id && !noti.has(x.id)) { x.rev ??= nuovoId(); delete x.sincronizzata; arch.frammenti.push(x); await salva('frammenti', x); sinc?.manda('frammenti', x); }
-      vista(); mostra(); chiudiFoglio(); avvisa(`${n} poesie ripristinate.`);
+      leggiPersonale(); vista(); mostra(); chiudiFoglio(); avvisa(`${n} poesie ripristinate.`);
     } catch { avvisa('Il file non è una copia di sicurezza del quaderno.'); }
   };
   $('chiudi').onclick = chiudiFoglio;
@@ -564,6 +670,13 @@ $('piede').onclick = () => salvaOra().then(apriForma);
 $('conta').onclick = () => salvaOra().then(() => apriMiniature());
 $('m-scrivi').onclick = () => impostaModo('scrivi');
 $('m-parole').onclick = () => salvaOra().then(() => impostaModo('parole'));
+$('m-stesure').onclick = () => salvaOra().then(apriStesure);
+$('m-ascolta').onclick = () => {
+  const b = $('m-ascolta');
+  if (staLeggendo()) { zitto(); b.textContent = 'Ascolta'; return; }
+  if (!corrente().testo.trim()) return;
+  if (leggi(corrente().testo, () => { b.textContent = 'Ascolta'; })) b.textContent = 'Ferma'; else avvisa('Questo dispositivo non offre la lettura ad alta voce.');
+};
 $<HTMLInputElement>('titolo').oninput = e => { corrente().titolo = (e.target as HTMLInputElement).value; programmaSalvataggio(); };
 
 // sfoglio con il dito, solo fuori dall'editor in scrittura
