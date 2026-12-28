@@ -24,7 +24,7 @@ async def main():
         esiti['striscia mentre si scrive'] = await pg.is_visible('#pillola')
         await pg.evaluate("document.activeElement.blur()"); await pg.wait_for_timeout(2200); await foto('pagina')
         # parola toccata
-        await tocca('strada'); esiti['striscia dopo il tocco'] = await pg.is_visible('#pillola')
+        await tocca('strada'); esiti['etichetta dopo il tocco'] = await pg.is_visible('#pl-apri'); esiti['etichetta: posizione e parola'] = await pg.evaluate("[Math.round(document.getElementById('pillola').getBoundingClientRect().top), Math.round(document.getElementById('pillola').getBoundingClientRect().height)]"); await pg.click('#pl-apri'); await pg.wait_for_timeout(1500)
         esiti['sinonimi'] = await pg.eval_on_selector_all('#pl-sin button', 'e => e.map(x => x.textContent).slice(0, 5)')
         esiti['rime'] = await pg.eval_on_selector_all('#pl-rim button', 'e => e.map(x => x.textContent).slice(0, 5)')
         await foto('parola')
@@ -37,7 +37,7 @@ async def main():
             await foto('scheda'); await chiudi()
         await pg.click('.cm-content'); await pg.keyboard.press('Control+End'); await pg.keyboard.type(' '); await pg.wait_for_timeout(300)
         esiti['striscia dopo aver ripreso a scrivere'] = await pg.is_visible('#pillola'); await pg.keyboard.press('Backspace')
-        await tocca('lume'); await pg.click('#pl-rime'); await pg.wait_for_timeout(900); await foto('rimario'); await chiudi()
+        await tocca('lume'); await pg.wait_for_timeout(3600); esiti['etichetta sparita da sola'] = not await pg.is_visible('#pillola'); await tocca('lume'); await pg.click('#pl-apri'); await pg.click('#pl-rime'); await pg.wait_for_timeout(900); await foto('rimario'); await chiudi()
         # verso
         await pg.locator('.cm-misura .cm-gutterElement span').nth(0).click(); await pg.wait_for_timeout(400); await foto('verso'); await chiudi()
         # stesure, taccuino, esporta, impostazioni

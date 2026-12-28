@@ -190,10 +190,6 @@ const editor = new EditorView({
       placeholder('Scrivi qui il primo verso…'),
       EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Testo della poesia' }),
       EditorView.updateListener.of(u => {
-        if (u.selectionSet && !u.docChanged && Date.now() - ultimoTocco < 900 && u.transactions.some(t => t.isUserEvent('select'))) {
-          const sel = u.state.selection.main; const t = sel.to - sel.from < 40 ? parolaAlla(sel.head) : null;
-          if (t) mostraPillola(t.riga, t.pz); else nascondiPillola();
-        }
         if (!u.docChanged || silenzio) return;
         nascondiPillola(); staScrivendo();
         const p = corrente(), nuovo = u.state.doc.toString();
@@ -226,8 +222,9 @@ function fissaStesura(p: Poesia, quando = Date.now()): boolean {
   return true;
 }
 // ---------- parola toccata nel testo: sinonimi e rime in una striscia ----------
-let ultimoTocco = 0, pillolaSu: Pezzo | null = null;
-function nascondiPillola() { if (!pillolaSu) return; pillolaSu = null; $('pillola').hidden = true; }
+let pillolaSu: Pezzo | null = null;
+let pillolaVia = 0;
+function nascondiPillola() { clearTimeout(pillolaVia); if (!pillolaSu) return; pillolaSu = null; $('pillola').hidden = true; }
 function parolaAlla(pos: number): { riga: number; pz: Pezzo } | null {
   const l = editor.state.doc.lineAt(pos), off = pos - l.from;
   const pz = scomponi(l.text).find(x => x.parola && x.da <= off && off <= x.a && x.testo.length > 1);
@@ -239,13 +236,25 @@ function posaPillola() {
   st.top = st.bottom = st.left = st.transform = st.width = '';
   if (matchMedia('(min-width: 900px) and (pointer: fine)').matches) {
     const c = editor.coordsAtPos(pillolaPos); if (!c) return; const w = Math.min(416, innerWidth - 16);
-    st.width = w + 'px'; st.transform = 'none'; st.left = Math.max(8, Math.min(c.left - 24, innerWidth - w - 8)) + 'px';
+    st.width = box.classList.contains('chiusa') ? '' : w + 'px'; st.transform = 'none'; st.left = Math.max(8, Math.min(c.left - 24, innerWidth - w - 8)) + 'px';
     if (c.bottom + 140 < innerHeight) st.top = (c.bottom + 8) + 'px'; else { st.top = 'auto'; st.bottom = (innerHeight - c.top + 8) + 'px'; }
-  } else { const tastiera = vv ? innerHeight - vv.height - vv.offsetTop : 0; if (tastiera > 120) { st.top = 'auto'; st.bottom = (tastiera + 6) + 'px'; } }
+  } else {                                                 // sul telefono: dal lato opposto a quello della parola, mai sopra di lei
+    const tastiera = Math.max(0, vv ? innerHeight - vv.height - vv.offsetTop : 0), c = editor.coordsAtPos(pillolaPos);
+    const alto = vv?.offsetTop ?? 0, visibile = (vv?.height ?? innerHeight), inAlto = !c || (c.top + c.bottom) / 2 - alto < visibile / 2;
+    if (inAlto) { st.top = 'auto'; st.bottom = (tastiera > 120 ? tastiera + 6 : 76) + 'px'; }
+  }
 }
 window.visualViewport?.addEventListener('resize', posaPillola); addEventListener('resize', posaPillola);
-function mostraPillola(riga: number, pz: Pezzo) {
-  const p = corrente(), box = $('pillola'); pillolaSu = pz; pillolaPos = editor.state.doc.line(riga + 1).from + pz.da;
+function mostraPillola(riga: number, pz: Pezzo, aperta = false) {
+  const p = corrente(), box = $('pillola'); clearTimeout(pillolaVia);
+  if (pref('suggerimenti') === 'no') return;
+  pillolaSu = pz; pillolaPos = editor.state.doc.line(riga + 1).from + pz.da; box.classList.toggle('chiusa', !aperta);
+  if (!aperta) {                                           // un'etichetta sola: si apre se la tocchi, se ne va da sé
+    box.innerHTML = `<button id="pl-apri"><b>«${esc(pz.testo)}»</b> sinonimi e rime ›</button><button id="pl-chiudi" aria-label="Chiudi">×</button>`;
+    box.hidden = false; posaPillola();
+    $('pl-apri').onclick = () => mostraPillola(riga, pz, true); $('pl-chiudi').onclick = nascondiPillola;
+    pillolaVia = window.setTimeout(() => { if (pillolaSu === pz) nascondiPillola(); }, 4500); return;
+  }
   box.innerHTML = `<div class="pl-testa"><b>«${esc(pz.testo)}»</b><span class="spazio"></span><button id="pl-scheda">Scheda</button><button id="pl-rime">Rimario</button><button id="pl-chiudi" aria-label="Chiudi">×</button></div>
     <div class="pl-riga" id="pl-sin"><i>sinonimi</i><span>…</span></div><div class="pl-riga" id="pl-rim"><i>rime</i><span>…</span></div>`;
   box.hidden = false; posaPillola();
@@ -256,7 +265,7 @@ function mostraPillola(riga: number, pz: Pezzo) {
     aggiungi(p, pz.testo, w, 'app'); sostituisci(p, riga, pz, w);
     silenzio = true; editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: p.testo } }); silenzio = false;
     await salvaOra(); rinfrescaMargine();
-    const nuovo = scomponi(p.testo.split('\n')[riga]).find(x => x.da === pz.da); if (nuovo) mostraPillola(riga, nuovo);
+    const nuovo = scomponi(p.testo.split('\n')[riga]).find(x => x.da === pz.da); if (nuovo) mostraPillola(riga, nuovo, true);
   };
   const riempi = (id: string, nome: string, parole: string[], vuoto: string) => {
     if (pillolaSu !== pz) return; const e = document.getElementById(id); if (!e) return;
@@ -366,8 +375,8 @@ function disegnaParole(attiva?: { riga: number; da: number }) {
 }
 
 // ---------- fogli inferiori ----------
-function apriFoglio(html: string) { $('foglio').classList.remove('alto'); $('foglio').innerHTML = html; $('foglio').hidden = false; $('velo').hidden = false; }
-function chiudiFoglio() { $('foglio').classList.remove('alto'); $('foglio').hidden = true; $('velo').hidden = true; if (modo === 'parole') disegnaParole(); }
+function apriFoglio(html: string) { $('foglio').classList.remove('alto', 'tutto'); $('foglio').innerHTML = html; $('foglio').hidden = false; $('velo').hidden = false; }
+function chiudiFoglio() { $('foglio').classList.remove('alto', 'tutto'); $('foglio').hidden = true; $('velo').hidden = true; if (modo === 'parole') disegnaParole(); }
 $('velo').onclick = chiudiFoglio;
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('foglio').hidden) chiudiFoglio(); });
 
@@ -551,13 +560,14 @@ function apriLettore(lettura = '', scambi: [string, string][] = []) {
     const versi = p.testo.split('\n').map((v, i) => { const r = righe[i]; return r ? `${++n}. ${v.trim()}   [${r.misura} sillabe${r.colore >= 0 ? ', rima ' + r.lettera : ''}]` : ''; }).join('\n');
     return `Titolo: ${p.titolo || '(senza titolo)'}\n${FORME.find(f => f.id === p.forma) ? 'Forma dichiarata: ' + FORME.find(f => f.id === p.forma)!.nome + '\n' : ''}\n${versi}`;
   };
-  apriFoglio(`<h2>Lettore critico</h2>
+  apriFoglio(`<div class="lt-testa"><button id="l-indietro">‹ Indietro</button></div><h2>Lettore critico</h2>
     ${lettura ? `<div class="lettura">${aParagrafi(lettura)}</div>` : '<p class="nota">Il lettore riceve questa poesia con la sua scansione e dice dove il ritmo cede, quali immagini sono consunte, che cosa si ripete. Non riscrive i versi.</p>'}
     ${scambi.map(([d, r]) => `<h3>${esc(d)}</h3><div class="lettura">${aParagrafi(r)}</div>`).join('')}
     <p class="nota" id="l-stato" aria-live="polite"></p>
     ${lettura ? `<form class="fila" id="f-dom"><input id="i-dom" placeholder="Una domanda su un punto preciso" autocomplete="off" enterkeyhint="send"><button class="pieno">Chiedi</button></form>` : ''}
     <div class="fila"><button class="${lettura ? 'bordo' : 'pieno'}" id="l-leggi">${lettura ? 'Rileggi' : 'Leggi questa poesia'}</button>${lettura ? '<button class="bordo" id="l-tieni">Tieni nel taccuino</button>' : ''}<button class="bordo" id="chiudi">Chiudi</button></div>
     <p class="nota">A ogni richiesta il testo della poesia va ad Anthropic, con il modello «${esc(impostazioni.nome)}». Non parte nulla da solo.</p>`);
+  $('foglio').classList.add('tutto'); $('l-indietro').onclick = chiudiFoglio;
   const stato = (t: string) => { const e = document.getElementById('l-stato'); if (e) e.textContent = t; };
   $('l-leggi').onclick = async () => {
     if (!p.testo.trim()) { stato('La pagina è bianca.'); return; }
@@ -724,15 +734,16 @@ function apriMenu() {
 }
 function apriStrumenti() {
   apriFoglio(`<h2>Strumenti</h2><ul class="elenco">
+    <li><button id="st-lettore"><span>Lettore critico</span><small>una lettura della poesia, se il modello linguistico è acceso</small></button></li>
     <li><button id="st-ascolta"><span>${staLeggendo() ? 'Ferma la lettura' : 'Ascolta'}</span><small>la poesia letta dalla voce del dispositivo</small></button></li>
     <li><button id="st-stesure"><span>Stesure</span><small>gli stati precedenti della pagina, da ripristinare</small></button></li>
     <li><button id="st-forma"><span>Forma di questa pagina</span><small>scegli una forma come guida e vedi che cosa manca</small></button></li>
     <li><button id="st-modelli"><span>Modelli di componimento</span><small>sonetto, ballata, terzine…: come sono costruiti, e una pagina già impostata</small></button></li>
     <li><button id="st-taccuino"><span>Taccuino</span><small>appunti al volo e parole da una fotografia</small></button></li>
-    <li><button id="st-lettore"><span>Lettore critico</span><small>una lettura della poesia, se il modello linguistico è acceso</small></button></li></ul>
+</ul>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   $('st-ascolta').onclick = () => { chiudiFoglio(); $('m-ascolta').click(); };
-  $('st-stesure').onclick = () => $('m-stesure').click(); $('st-lettore').onclick = () => $('m-lettore').click();
+  $('st-stesure').onclick = () => $('m-stesure').click(); $('st-lettore').onclick = () => { chiudiFoglio(); salvaOra().then(() => apriLettore()); };
   $('st-forma').onclick = () => apriForma(); $('st-modelli').onclick = () => apriModelli(); $('st-taccuino').onclick = () => $('b-taccuino').click();
   $('chiudi').onclick = chiudiFoglio;
 }
@@ -965,6 +976,7 @@ function apriSincronia() {
   apriFoglio(`<h2>Impostazioni</h2>
     <h3>Aspetto</h3>
     <div class="scelte" id="a-tema">${[['auto', 'Come il dispositivo'], ['chiaro', 'Chiaro'], ['scuro', 'Scuro']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${tema === k}">${n}</button>`).join('')}</div>
+    <div class="scelte" id="a-sugg"><button data-s="si" aria-pressed="${pref('suggerimenti') !== 'no'}">Suggerimenti al tocco</button><button data-s="no" aria-pressed="${pref('suggerimenti') === 'no'}">Nessun suggerimento</button></div>
     <div class="scelte" id="a-righe"><button data-r="no" aria-pressed="${!righe}">Foglio bianco</button><button data-r="si" aria-pressed="${righe}">Foglio a righe</button></div>
     <h3>Sincronia</h3>
     <p class="nota">${!sinc ? 'La sincronia non è ancora configurata: i testi restano su questo dispositivo.'
@@ -987,6 +999,7 @@ function apriSincronia() {
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   $('apri-guida').onclick = () => apriAiuto();
   $('a-tema').querySelectorAll<HTMLElement>('button').forEach(b => b.onclick = () => { pref('tema', b.dataset.t!); applicaAspetto(); apriSincronia(); });
+  $('a-sugg').querySelectorAll<HTMLElement>('button').forEach(b => b.onclick = () => { pref('suggerimenti', b.dataset.s!); nascondiPillola(); apriSincronia(); });
   $('a-righe').querySelectorAll<HTMLElement>('button').forEach(b => b.onclick = () => { pref('righe', b.dataset.r!); applicaAspetto(); apriSincronia(); });
   const esitoVersione = (e: 'pari' | 'nuova' | 'ignota') => {
     const quando = versioneInRete ? new Date(versioneInRete.data).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
@@ -1045,7 +1058,12 @@ function soloTesto(si: boolean) {
   else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   editor.dispatch({}); editor.requestMeasure();
 }
-editor.dom.addEventListener('pointerdown', () => { ultimoTocco = Date.now(); }, true);
+// un tocco su una parola (anche la stessa di prima) mostra l'etichetta; un trascinamento o una selezione lunga no
+editor.contentDOM.addEventListener('click', e => {
+  const sel = editor.state.selection.main; if (sel.to - sel.from > 40) return nascondiPillola();
+  const pos = editor.posAtCoords({ x: e.clientX, y: e.clientY }); const t = pos == null ? null : parolaAlla(pos);
+  if (t) mostraPillola(t.riga, t.pz); else nascondiPillola();
+});
 applicaAspetto(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applicaAspetto);
 $('b-luce').onclick = () => { luce = (luce + 1) % 3; pref('luce', String(luce)); applicaAspetto(); };
 $('b-pieno').onclick = () => soloTesto(!document.body.classList.contains('solo-testo'));

@@ -308,3 +308,18 @@ body.solo-testo #inviti, body.scrivendo #inviti { display: none; }
 .lt-corpo { padding: 1rem 1.2rem 2rem; font-size: 1.15rem; } .lt-corpo > * { max-width: 38rem; margin-left: auto !important; margin-right: auto !important; }
 .lt-corpo h2 { font-size: 1.7rem; font-style: italic; font-weight: 500; margin-top: .4rem; margin-bottom: 1rem; }
 @media print { #lettura { display: none !important; } }
+
+/* Etichetta della parola toccata, prima dei suggerimenti */
+#pillola.chiusa { width: auto; max-width: calc(100vw - 1rem); display: flex; align-items: center; padding: 0 .2rem 0 .3rem; border-radius: 2rem; opacity: .96; }
+#pillola.chiusa[hidden] { display: none; }
+#pillola.chiusa button { min-height: 36px; padding: .1rem .6rem; font-size: .85rem; color: var(--tenue); white-space: nowrap; }
+#pillola.chiusa b { font-weight: 500; font-style: italic; color: var(--inchiostro); font-size: 1rem; }
+/* Fogli a tutto schermo sul telefono */
+.lt-testa { display: none; }
+@media (max-width: 999px) {
+  #foglio.tutto { top: 0; max-height: none; height: 100dvh; border-radius: 0; padding-top: calc(env(safe-area-inset-top) + .3rem); }
+  #foglio.tutto .lt-testa { display: block; margin: 0 0 .6rem -.4rem; border-bottom: 1px solid var(--riga); }
+  #foglio.tutto .lt-testa button { color: var(--segno); font-size: 1.05rem; }
+  #foglio.tutto .lettura { font-size: 1.12rem; line-height: 1.6; }
+}
+@media (max-width: 480px) { #editor, #parole { font-size: 1.22rem; } }

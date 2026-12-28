@@ -15,17 +15,19 @@ export const AIUTO: Voce[] = [
     ['Dito a destra o a sinistra', 'Sfoglia le pagine. Con il mouse compaiono due frecce ai lati della barra.'],
     ['Pagina vuota', 'Propone tre modi di cominciare: da un modello, da un appunto, dall’aiuto.'] ] },
   { id: 'strumenti', titolo: 'Strumenti', intro: 'Ciò che serve mentre si lavora a una poesia.', comandi: [
+    ['Lettore critico', 'Una lettura della poesia, a tutto schermo, se hai acceso il modello linguistico; «‹ Indietro» riporta alla pagina.'],
     ['Ascolta', 'Legge la poesia con la voce italiana del dispositivo; la stessa voce la ferma.'],
     ['Stesure', 'Gli stati precedenti della pagina.'],
     ['Forma di questa pagina', 'Sceglie una forma come guida.'],
     ['Modelli di componimento', 'Come è costruita ogni forma, e una pagina già impostata.'],
-    ['Taccuino', 'Appunti al volo e parole da una fotografia.'],
-    ['Lettore critico', 'Una lettura della poesia, se hai acceso il modello linguistico.'] ] },
-  { id: 'parola', titolo: 'Toccare una parola', intro: 'Toccando una parola del testo compare una striscia con i suoi sinonimi e le sue rime: sopra la tastiera sul telefono, accanto alla parola su schermo largo.', comandi: [
+    ['Taccuino', 'Appunti al volo e parole da una fotografia.'] ] },
+  { id: 'parola', titolo: 'Toccare una parola', intro: 'Toccando una parola del testo compare una piccola etichetta, dal lato dello schermo opposto alla parola, che se ne va da sola dopo qualche secondo.', comandi: [
+    ['L’etichetta', 'Un tocco la apre e mostra sinonimi e rime della parola.'],
     ['Una parola suggerita', 'La mette nel verso al posto di quella toccata; la parola tolta resta in memoria nella scheda.'],
     ['Scheda', 'Apre la scheda completa: alternative tue, sinonimi, rime.'],
     ['Rimario', 'Tutte le rime, le assonanze e le consonanze.'],
-    ['×', 'Chiude la striscia. Sparisce da sola quando riprendi a scrivere.'] ] },
+    ['×', 'Chiude subito. L’etichetta sparisce anche quando riprendi a scrivere.'],
+    ['Per non vederla mai', 'Altro › Impostazioni › Aspetto › «Nessun suggerimento». Sinonimi e rime restano nel modo Parole.'] ] },
   { id: 'scheda', titolo: 'La scheda di una parola', intro: 'Raccoglie le alternative che vuoi tenere in memoria mentre lavori al verso.', comandi: [
     ['Un’alternativa', 'La prova nel verso; quella tolta prende il suo posto in scheda.'],
     ['× accanto', 'Toglie l’alternativa dalla scheda.'],
