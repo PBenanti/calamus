@@ -47,7 +47,9 @@ export function avvia(cfg: object, g: Ganci) {
       });
       if (esito) await conflitto(s, l, esito);
       else { l.sincronizzata = inviata; await salva(s, l); g.stato('sincronizzato', auth.currentUser); }
-    } catch { g.stato('in attesa della rete', auth.currentUser); }   // si riprova al ritorno in primo piano
+    } catch (e: any) {                                                // si riprova al ritorno in primo piano
+      g.stato(navigator.onLine === false ? 'in attesa della rete' : `invio non riuscito (${String(e?.code ?? e?.message ?? 'errore').replace('firestore/', '')})`, auth.currentUser);
+    }
   }
 
   function inSospeso() {
@@ -91,7 +93,7 @@ export function avvia(cfg: object, g: Ganci) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) inSospeso(); });
 
   return {
-    manda,
+    manda, riprova: inSospeso,
     utente: () => auth.currentUser,
     async accedi() {
       const p = new GoogleAuthProvider();

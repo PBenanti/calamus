@@ -727,9 +727,9 @@ function apriMenu() {
     <li><button id="mn-poetica"><span>Manuale di poetica</span><small>il verso, le misure, la rima, le forme, il verso libero, le figure, il lavoro di scrittura</small></button></li>
     <li><button id="mn-aiuto"><span>Aiuto</span><small>ogni schermata con i suoi comandi</small></button></li>
     <li><button id="mn-imp"><span>Impostazioni</span><small>aspetto, sincronia, modello linguistico, versione</small></button></li></ul>
-    <p class="nota">${esc($('stato').textContent ?? '')}</p>
+    <div class="fila"><button class="bordo" id="mn-sinc">Sincronia: ${esc(statoSinc || 'solo su questo dispositivo')}</button></div>
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
-  $('mn-indice').onclick = apriIndice; $('mn-esporta').onclick = () => $('b-esporta').click();
+  $('mn-sinc').onclick = apriSincronia; $('mn-indice').onclick = apriIndice; $('mn-esporta').onclick = () => $('b-esporta').click();
   $('mn-poetica').onclick = apriManuale; $('mn-aiuto').onclick = () => apriAiuto(); $('mn-imp').onclick = apriSincronia; $('chiudi').onclick = chiudiFoglio;
 }
 function apriStrumenti() {
@@ -981,7 +981,7 @@ function apriSincronia() {
     <h3>Sincronia</h3>
     <p class="nota">${!sinc ? 'La sincronia non è ancora configurata: i testi restano su questo dispositivo.'
       : u ? `Collegato come ${esc(u.email ?? '')}. Stato: ${esc(statoSinc)}.` : 'Non collegato: i testi restano su questo dispositivo.'}</p>
-    ${sinc ? `<div class="fila"><button class="pieno" id="s-acc">${u ? 'Esci' : 'Accedi con Google'}</button></div>` : ''}
+    ${sinc ? `<div class="fila">${u ? '<button class="pieno" id="s-ora">Sincronizza ora</button>' : ''}<button class="${u ? 'bordo' : 'pieno'}" id="s-acc">${u ? 'Esci' : 'Accedi con Google'}</button></div>` : ''}
     <h3>Modello linguistico</h3>
     <p class="nota">Serve solo a «Lettore» e a «Da una foto». ${impostazioni.acceso ? 'È acceso: riceve un testo o una foto soltanto quando lo chiedi.' : 'È spento: nessun testo e nessuna foto lasciano il dispositivo, a parte la sincronia.'}</p>
     <form id="f-mod"><div class="fila"><input id="i-chiave" type="password" placeholder="${impostazioni.haChiave ? 'Chiave salvata su questo dispositivo' : 'Chiave dell’API di Anthropic'}" autocomplete="off" aria-label="Chiave dell’API"></div>
@@ -999,6 +999,7 @@ function apriSincronia() {
     <div class="fila"><button class="bordo" id="chiudi">Chiudi</button></div>`);
   $('apri-guida').onclick = () => apriAiuto();
   $('a-tema').querySelectorAll<HTMLElement>('button').forEach(b => b.onclick = () => { pref('tema', b.dataset.t!); applicaAspetto(); apriSincronia(); });
+  if (sinc?.utente()) $('s-ora').onclick = async () => { $('s-ora').textContent = 'Sincronizzo…'; await salvaOra(); await sinc!.riprova(); setTimeout(apriSincronia, 1200); };
   $('a-sugg').querySelectorAll<HTMLElement>('button').forEach(b => b.onclick = () => { pref('suggerimenti', b.dataset.s!); nascondiPillola(); apriSincronia(); });
   $('a-righe').querySelectorAll<HTMLElement>('button').forEach(b => b.onclick = () => { pref('righe', b.dataset.r!); applicaAspetto(); apriSincronia(); });
   const esitoVersione = (e: 'pari' | 'nuova' | 'ignota') => {
@@ -1025,6 +1026,7 @@ function apriSincronia() {
   $('chiudi').onclick = chiudiFoglio;
 }
 
+let avvisatoAccesso = false;
 function avvisa(testo: string, azione?: { etichetta: string; fai: () => void }) {
   const a = $('avviso');
   a.innerHTML = `<span style="flex:1">${testo}</span>${azione ? `<button class="azione">${azione.etichetta}</button>` : ''}<button aria-label="Chiudi">×</button>`; a.hidden = false;
@@ -1102,7 +1104,9 @@ $('pagina').addEventListener('touchend', e => {
     const { avvia } = await import('./sync');
     sinc = avvia(config, {
       archivio: arch,
-      stato: t => { statoSinc = t; if (!timer || t !== 'sincronizzato') $('stato').textContent = t; },
+      stato: t => { statoSinc = t; if (!timer || t !== 'sincronizzato') $('stato').textContent = t;
+        const fermo = !/^(sincronizzato|collegamento…)$/.test(t); document.body.classList.toggle('non-sinc', fermo);
+        if (t === 'Accedi per sincronizzare' && !avvisatoAccesso) { avvisatoAccesso = true; avvisa('Questo dispositivo non sincronizza: non hai fatto l’accesso.', { etichetta: 'Accedi', fai: apriSincronia }); } },
       cambiato: (s, ids) => {
         const aperta = corrente()?.id; const prima = corrente()?.testo;
         vista();

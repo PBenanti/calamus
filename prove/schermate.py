@@ -20,6 +20,8 @@ async def main():
                 while (n = t.nextNode()) { const i = n.textContent.indexOf(w); if (i >= 0) { const g = document.createRange(); g.setStart(n, i + 1); g.setEnd(n, i + w.length - 1); const q = g.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; } } return null; }""", parola)
             await pg.mouse.click(r[0], r[1]); await pg.wait_for_timeout(1500)
         await pg.goto('http://localhost:4173/'); await pg.wait_for_timeout(1200); esiti['inviti sulla pagina vuota'] = await pg.is_visible('#inviti'); await pg.screenshot(path='/home/claude/prove/40-vuota.png')
+        await pg.wait_for_timeout(2500)
+        if await pg.is_visible('#avviso'): await pg.click('#avviso button >> nth=-1')
         await pg.fill('#titolo', 'Sera di novembre'); await pg.click('.cm-content'); await pg.keyboard.type(POESIA); await pg.wait_for_timeout(900)
         esiti['striscia mentre si scrive'] = await pg.is_visible('#pillola')
         await pg.evaluate("document.activeElement.blur()"); await pg.wait_for_timeout(2200); await foto('pagina')

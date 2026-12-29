@@ -323,3 +323,6 @@ body.solo-testo #inviti, body.scrivendo #inviti { display: none; }
   #foglio.tutto .lettura { font-size: 1.12rem; line-height: 1.6; }
 }
 @media (max-width: 480px) { #editor, #parole { font-size: 1.22rem; } }
+
+/* Sincronia ferma: un punto sulla voce Altro */
+#n-altro { position: relative; } body.non-sinc #n-altro::after { content: ""; position: absolute; top: .25rem; right: .9rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--segno); }

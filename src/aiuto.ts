@@ -81,7 +81,8 @@ export const AIUTO: Voce[] = [
   { id: 'impostazioni', titolo: 'Le impostazioni', intro: 'Aspetto, sincronia, modello linguistico, versione.', comandi: [
     ['Come il dispositivo · Chiaro · Scuro', 'Il tema della pagina.'],
     ['Foglio bianco · Foglio a righe', 'Le righe del quaderno, per chi le preferisce.'],
-    ['Accedi con Google', 'Sincronizza il quaderno tra i tuoi dispositivi.'],
+    ['Accedi con Google', 'Sincronizza il quaderno tra i tuoi dispositivi. L’accesso va fatto su ciascun dispositivo: finché manca, un punto rosso segna la voce Altro.'],
+    ['Sincronizza ora', 'Rimanda subito ciò che non è ancora partito e mostra lo stato.'],
     ['Chiave e modello', 'Accendono lettore critico e descrittore da foto; la chiave resta su questo dispositivo.'],
     ['Spegni · Dimentica la chiave', 'Spengono il modello o cancellano la chiave.'],
     ['Verifica aggiornamenti', 'Confronta la versione che gira con quella pubblicata; «Aggiorna ora» compare se serve.'] ] },
