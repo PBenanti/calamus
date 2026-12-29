@@ -14,6 +14,8 @@ export const impostazioni = {
   modello(v: string) { scrivi(K.nome, v.trim() === MODELLO_PREDEFINITO ? '' : v.trim()); },
 };
 
+// I modelli recenti ragionano prima di rispondere, e quel ragionamento conta nel tetto di token: un tetto basso dà una risposta vuota.
+const RISERVA = 8000;
 export type Blocco = { type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: 'image/jpeg'; data: string } };
 
 /** Una richiesta al modello. Rifiuta se il modello è spento: è l'unico punto dell'app da cui un testo può uscire. */
@@ -24,7 +26,7 @@ export async function chiedi(sistema: string, contenuto: Blocco[], maxToken = 12
     r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': leggi(K.chiave), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: impostazioni.nome, max_tokens: maxToken, system: sistema, messages: [{ role: 'user', content: contenuto }] }),
+      body: JSON.stringify({ model: impostazioni.nome, max_tokens: Math.max(maxToken, RISERVA), system: sistema, messages: [{ role: 'user', content: contenuto }] }),
     });
   } catch { throw new Error('Non raggiungo il modello: controlla la rete.'); }
   if (!r.ok) {
@@ -35,7 +37,9 @@ export async function chiedi(sistema: string, contenuto: Blocco[], maxToken = 12
     throw new Error(m ? `Il modello ha risposto con un errore: ${m}` : `Il modello ha risposto con l’errore ${r.status}.`);
   }
   const d = await r.json();
-  return (d.content as { type: string; text?: string }[]).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+  const testo = ((d.content ?? []) as { type: string; text?: string }[]).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+  if (!testo) throw new Error(d.stop_reason === 'max_tokens' ? 'Il modello ha esaurito lo spazio prima di rispondere: riprova.' : `Il modello non ha dato una risposta (${d.stop_reason ?? 'motivo ignoto'}).`);
+  return testo;
 }
 
 /** Riduce la foto sul dispositivo: lato lungo al più 1568 px, JPEG. Ridisegnarla toglie anche posizione e data dai metadati. */
