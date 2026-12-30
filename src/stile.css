@@ -326,3 +326,11 @@ body.solo-testo #inviti, body.scrivendo #inviti { display: none; }
 
 /* Sincronia ferma: un punto sulla voce Altro */
 #n-altro { position: relative; } body.non-sinc #n-altro::after { content: ""; position: absolute; top: .25rem; right: .9rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--segno); }
+
+/* Il cursore deve vedersi sempre: colore dell'accento in entrambi i temi, e la riga in cui si scrive leggermente segnata */
+.cm-editor .cm-content, .cm-editor.cm-focused .cm-content { caret-color: var(--segno) !important; }
+#titolo, input, textarea { caret-color: var(--segno); }
+.cm-editor .cm-activeLine { background: transparent; }
+.cm-editor.cm-focused .cm-activeLine { background: color-mix(in srgb, var(--segno) 9%, transparent); border-radius: 3px; box-shadow: -3px 0 0 var(--segno); }
+.cm-editor .cm-content ::selection, .cm-editor .cm-line::selection { background: color-mix(in srgb, var(--segno) 28%, transparent); }
+#inviti { pointer-events: none; } #inviti button { pointer-events: auto; }

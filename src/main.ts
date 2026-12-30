@@ -1,7 +1,7 @@
 import '@fontsource/eb-garamond/400.css'; import '@fontsource/eb-garamond/400-italic.css'; import '@fontsource/eb-garamond/500.css'; import '@fontsource/eb-garamond/500-italic.css'; import '@fontsource/eb-garamond/600.css'; import '@fontsource/eb-garamond/600-italic.css';
 import './stile.css';
 document.documentElement.dataset.avviata = '1';
-import { EditorView, keymap, placeholder, gutter, GutterMarker, Decoration, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { EditorView, highlightActiveLine, keymap, placeholder, gutter, GutterMarker, Decoration, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { EditorState, Annotation, RangeSetBuilder, StateField, type Text } from '@codemirror/state';
 declare const __VERSIONE__: { numero: string; commit: string; data: string };
 import { scandisci, analizza, ultimaParola, vocaliDi, consonantiDi, type Lessico } from './metrica';
@@ -186,7 +186,7 @@ const editor = new EditorView({
   state: EditorState.create({
     doc: '',
     extensions: [
-      margine, colori, strofa, traccia, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
+      margine, colori, strofa, highlightActiveLine(), traccia, history(), keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
       placeholder('Scrivi qui il primo verso…'),
       EditorView.contentAttributes.of({ autocapitalize: 'sentences', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Testo della poesia' }),
       EditorView.updateListener.of(u => {
